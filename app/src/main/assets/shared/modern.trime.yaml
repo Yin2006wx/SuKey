@@ -1,0 +1,652 @@
+# SPDX-FileCopyrightText: 2015 - 2026 Rime community
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+config_version: "3.0"
+name: "現代簡約"
+author: "Trime Optimization"
+description: "iOS & Gboard inspired modern light/dark theme with Ziranma Shuangpin layout"
+
+style:
+  auto_caps: true
+  candidate_border: 0
+  candidate_border_round: 0
+  candidate_corner_radius: 14
+  candidate_font: han.ttf
+  candidate_padding: 10
+  candidate_spacing: 0.0
+  candidate_text_size: 16
+  candidate_text_vertical_bias: 0.5
+  candidate_view_height: 32
+  comment_font: comment.ttf
+  comment_height: 6
+  comment_position: right
+  comment_text_size: 9.5
+  comment_vertical_bias: 0.0
+  enter_label_mode: 2
+  enter_labels:
+    go: 前往
+    done: 完成
+    next: 下个
+    pre: 上个
+    search: 搜索
+    send: 发送
+    default: Enter
+  hanb_font: hanb.ttf
+  horizontal_gap: 5
+  key_border: 1
+  key_font: symbol.ttf
+  key_height: 45
+  key_hint_offset_x: 0
+  key_hint_offset_y: 0
+  key_long_text_size: 13
+  key_press_offset_x: 0
+  key_press_offset_y: 1
+  key_symbol_offset_x: 0
+  key_symbol_offset_y: 0
+  key_text_offset_x: 0
+  key_text_offset_y: 0
+  key_text_size: 19.5
+  key_width: 10.0
+  keyboard_height: 220
+  keyboard_height_land: 174
+  keyboard_padding: 3
+  keyboard_padding_bottom: 4
+  keyboard_padding_land: 32
+  keyboard_padding_land_bottom: 2
+  keyboard_padding_left: 0
+  keyboard_padding_right: 0
+  label_font: label.ttf
+  label_text_size: 18.5
+  latin_font: latin.ttf
+  popup_bottom_margin: 52
+  popup_font: latin.ttf
+  popup_height: 50
+  popup_key_height: 44
+  popup_text_size: 22
+  popup_width: 40
+  reset_ascii_mode_on_focus_change: false
+  round_corner: 8
+  shadow_radius: 0.0
+  symbol_font: symbol.ttf
+  symbol_text_size: 8.5
+  text_font: latin.ttf
+  vertical_gap: 7
+
+preedit:
+  horizontal_padding: 10
+  top_start_radius: 8
+  top_end_radius: 8
+  foreground:
+    font_size: 16
+
+window:
+  insets:
+    vertical: 4
+    horizontal: 6
+  item_padding:
+    horizontal: 6
+  corner_radius: 10
+  border: 1
+  foreground:
+    label_font_size: 16
+    text_font_size: 18
+    comment_font_size: 13
+
+fallback_colors:
+  candidate_text_color: text_color
+
+preset_color_schemes:
+  default:
+    name: "現代淺色／Modern Light"
+    author: "Trime Optimization"
+    dark_scheme: modern_dark
+    back_color: 0xFFE4E8EE
+    border_color: 0xFFD0D7E2
+    candidate_background: 0xFFE4E8EE
+    candidate_border_color: 0xFFD0D7E2
+    candidate_separator_color: 0xFFD0D7E2
+    candidate_text_color: 0xFF1B1F24
+    comment_text_color: 0xFF4B5563
+    hilited_back_color: 0xFFDCE8FC
+    hilited_candidate_back_color: 0xFF1967D2
+    hilited_candidate_button_color: 0xFF1967D2
+    hilited_candidate_text_color: 0xFFFFFFFF
+    hilited_comment_text_color: 0xFFE8F0FE
+    hilited_key_back_color: 0xFFD5DCE6
+    hilited_key_border_color: 0xFFB8C2D1
+    hilited_key_symbol_color: 0xFF374151
+    hilited_key_text_color: 0xFF1B1F24
+    hilited_label_color: 0xFFFFFFFF
+    hilited_off_key_back_color: 0xFFBFC8D6
+    hilited_off_key_border_color: 0xFFAAB4C4
+    hilited_off_key_symbol_color: 0xFF374151
+    hilited_off_key_text_color: 0xFF1B1F24
+    hilited_on_key_back_color: 0xFF1557B0
+    hilited_on_key_border_color: 0xFF1557B0
+    hilited_on_key_symbol_color: 0xFFE8F0FE
+    hilited_on_key_text_color: 0xFFFFFFFF
+    hilited_popup_back_color: 0xFF1967D2
+    hilited_popup_text_color: 0xFFFFFFFF
+    hilited_text_color: 0xFF1967D2
+    key_back_color: 0xFFFFFFFF
+    key_border_color: 0xFFD0D7E2
+    key_symbol_color: 0xFF4B5563
+    key_text_color: 0xFF1B1F24
+    keyboard_back_color: 0xFFECEFF4
+    keyboard_background: 0xFFECEFF4
+    label_color: 0xFF4B5563
+    liquid_keyboard_background: 0xFFECEFF4
+    long_text_back_color: 0xFFFFFFFF
+    long_text_color: 0xFF1B1F24
+    off_key_back_color: 0xFFD5DCE6
+    off_key_border_color: 0xFFC0C9D6
+    off_key_symbol_color: 0xFF374151
+    off_key_text_color: 0xFF1B1F24
+    on_key_back_color: 0xFF1967D2
+    on_key_border_color: 0xFF1557B0
+    on_key_symbol_color: 0xFFE8F0FE
+    on_key_text_color: 0xFFFFFFFF
+    popup_back_color: 0xFFFFFFFF
+    popup_text_color: 0xFF1B1F24
+    preview_back_color: 0xFFFFFFFF
+    preview_text_color: 0xFF1B1F24
+    root_background: 0xFFECEFF4
+    shadow_color: 0x22000000
+    text_back_color: 0xFFF8FAFC
+    text_color: 0xFF1B1F24
+    benter: 0xFF1967D2
+    tenter: 0xFFFFFFFF
+    hbenter: 0xFF1557B0
+    htenter: 0xFFFFFFFF
+
+  modern_dark:
+    name: "現代深色／Modern Dark"
+    author: "Trime Optimization"
+    light_scheme: default
+    back_color: 0xFF1A1D22
+    border_color: 0xFF2D323B
+    candidate_background: 0xFF1A1D22
+    candidate_border_color: 0xFF2D323B
+    candidate_separator_color: 0xFF2D323B
+    candidate_text_color: 0xFFF1F5F9
+    comment_text_color: 0xFFA8B3C4
+    hilited_back_color: 0xFF2B3545
+    hilited_candidate_back_color: 0xFF1967D2
+    hilited_candidate_button_color: 0xFF1967D2
+    hilited_candidate_text_color: 0xFFFFFFFF
+    hilited_comment_text_color: 0xFFE8F0FE
+    hilited_key_back_color: 0xFF404652
+    hilited_key_border_color: 0xFF525A68
+    hilited_key_symbol_color: 0xFFE2E8F0
+    hilited_key_text_color: 0xFFFFFFFF
+    hilited_label_color: 0xFFFFFFFF
+    hilited_off_key_back_color: 0xFF323842
+    hilited_off_key_border_color: 0xFF464E5B
+    hilited_off_key_symbol_color: 0xFFE2E8F0
+    hilited_off_key_text_color: 0xFFFFFFFF
+    hilited_on_key_back_color: 0xFF1557B0
+    hilited_on_key_border_color: 0xFF3B82F6
+    hilited_on_key_symbol_color: 0xFFE8F0FE
+    hilited_on_key_text_color: 0xFFFFFFFF
+    hilited_popup_back_color: 0xFF1967D2
+    hilited_popup_text_color: 0xFFFFFFFF
+    hilited_text_color: 0xFF8AB4F8
+    key_back_color: 0xFF2B2F36
+    key_border_color: 0xFF3A404A
+    key_symbol_color: 0xFFA8B3C4
+    key_text_color: 0xFFF1F5F9
+    keyboard_back_color: 0xFF141619
+    keyboard_background: 0xFF141619
+    label_color: 0xFFA8B3C4
+    liquid_keyboard_background: 0xFF141619
+    long_text_back_color: 0xFF2B2F36
+    long_text_color: 0xFFF1F5F9
+    off_key_back_color: 0xFF20242A
+    off_key_border_color: 0xFF30353E
+    off_key_symbol_color: 0xFFA8B3C4
+    off_key_text_color: 0xFFE2E8F0
+    on_key_back_color: 0xFF1967D2
+    on_key_border_color: 0xFF3B82F6
+    on_key_symbol_color: 0xFFE8F0FE
+    on_key_text_color: 0xFFFFFFFF
+    popup_back_color: 0xFF2B2F36
+    popup_text_color: 0xFFF1F5F9
+    preview_back_color: 0xFF353A44
+    preview_text_color: 0xFFF1F5F9
+    root_background: 0xFF141619
+    shadow_color: 0x55000000
+    text_back_color: 0xFF242830
+    text_color: 0xFFF1F5F9
+    benter: 0xFF1967D2
+    tenter: 0xFFFFFFFF
+    hbenter: 0xFF1557B0
+    htenter: 0xFFFFFFFF
+
+tool_bar:
+  button_spacing: 6
+  back_style: "ic@arrow-left"
+  primary_button:
+    size: [36, 36]
+    background:
+      type: circle
+      corner_radius: 9
+      normal: ""
+      highlight: hilited_candidate_button_color
+      vertical_inset: 3
+      horizontal_inset: 3
+    foreground:
+      style: "res@ic_baseline_tune_24"
+      normal: candidate_text_color
+      highlight: hilited_candidate_text_color
+      padding: 7
+    action: menu_keyboard
+    long_press_action: Settings
+  buttons:
+    - size: [36, 36]
+      background:
+        type: circle
+        corner_radius: 9
+        normal: ""
+        highlight: hilited_candidate_button_color
+        vertical_inset: 3
+        horizontal_inset: 3
+      foreground:
+        style: "res@ic_baseline_arrow_drop_down_24"
+        normal: candidate_text_color
+        highlight: hilited_candidate_text_color
+        padding: 7
+      action: Hide
+    - size: [36, 36]
+      background:
+        type: circle
+        corner_radius: 9
+        normal: ""
+        highlight: hilited_candidate_button_color
+        vertical_inset: 3
+        horizontal_inset: 3
+      foreground:
+        style: "res@ic_baseline_mic_24"
+        normal: candidate_text_color
+        highlight: hilited_candidate_text_color
+        padding: 7
+      action: OfflineVoice
+    - size: [36, 36]
+      background:
+        type: circle
+        corner_radius: 9
+        normal: ""
+        highlight: hilited_candidate_button_color
+        vertical_inset: 3
+        horizontal_inset: 3
+      foreground:
+        style: "res@ic_clipboard_24"
+        normal: candidate_text_color
+        highlight: hilited_candidate_text_color
+        padding: 7
+      action: clipboard_window
+    - size: [36, 36]
+      background:
+        type: circle
+        corner_radius: 9
+        normal: ""
+        highlight: hilited_candidate_button_color
+        vertical_inset: 3
+        horizontal_inset: 3
+      foreground:
+        style: "res@ic_baseline_mood_24"
+        normal: candidate_text_color
+        highlight: hilited_candidate_text_color
+        padding: 7
+      action: liquid_keyboard_emoji
+    - size: [36, 36]
+      background:
+        type: circle
+        corner_radius: 9
+        normal: ""
+        highlight: hilited_candidate_button_color
+        vertical_inset: 3
+        horizontal_inset: 3
+      foreground:
+        style: "res@ic_baseline_color_lens_24"
+        normal: candidate_text_color
+        highlight: hilited_candidate_text_color
+        padding: 7
+      action: Color_switch
+      long_press_action: Theme_settings
+    - size: [36, 36]
+      background:
+        type: circle
+        corner_radius: 9
+        normal: ""
+        highlight: hilited_candidate_button_color
+        vertical_inset: 3
+        horizontal_inset: 3
+      foreground:
+        option_styles: ["中", "En"]
+        normal: candidate_text_color
+        highlight: hilited_candidate_text_color
+        font_size: 13
+        padding: 4
+      action: Mode_switch
+
+preset_keys:
+  Shift_L: {label: "⇧", send: Shift_L, shift_lock: ascii_long, functional: true}
+  Return: {label: enter_labels, send: Return}
+  Return1: {label: Enter, send: Return}
+  Return2: {label: 回车, send: Return}
+  Hide: {label: 隱藏, send: BACK, functional: true}
+  BackSpace: {label: "⌫", repeatable: true, functional: true, send: BackSpace}
+  space: {repeatable: false, functional: false, slide_cursor: true, send: space}
+  space1: {label: 空格, repeatable: false, functional: false, send: space}
+  Escape: {label: Esc, send: Escape}
+  Left: {label: "←", send: Left, repeatable: true}
+  Right: {label: "→", send: Right, repeatable: true}
+  Up: {label: "↑", send: Up}
+  Down: {label: "↓", send: Down}
+  Home: {label: 行首, send: Home}
+  End: {label: 行尾, send: End}
+  Page_Up: {label: 上頁, send: Page_Up}
+  Page_Down: {label: 下頁, send: Page_Down}
+  Insert: {label: 插入, send: Insert}
+  Delete: {label: 刪除, send: Delete}
+  select_all: {label: 全選, send: Control+a}
+  cut: {label: 剪下, send: Control+x}
+  copy: {label: 複製, send: Control+c}
+  paste: {label: 貼上, send: Control+v}
+  undo: {label: 撤銷, send: Control+z}
+  redo: {label: 重做, send: Control+Shift+z}
+  BackToPreviousSyllable: {label: 刪音節, send: Control+BackSpace}
+  CommitScriptText: {label: 編碼, send: Shift+Return}
+  CommitComment: {label: 編碼, send: Control+Shift+Return}
+  Mode_switch: {toggle: ascii_mode, functional: true, send: SWITCH_CHARSET, states: [中, En]}
+  Zenkaku_Hankaku: {toggle: full_shape, functional: true, send: SWITCH_CHARSET, states: [半角, 全角]}
+  Punct_switch: {toggle: ascii_punct, functional: true, send: SWITCH_CHARSET, states: ["。，", "．，"]}
+  Keyboard_symbols: {label: "!#1", functional: true, send: Eisu_toggle, select: symbols}
+  Keyboard_number: {label: "123", functional: true, send: Eisu_toggle, select: number}
+  Keyboard_letter: {label: "ABC", functional: true, send: Eisu_toggle, select: qwerty}
+  Keyboard_default: {label: "ABC", functional: true, send: Eisu_toggle, select: .default}
+  OfflineVoice: {label: 語音, functional: true, send: FUNCTION, command: offline_voice}
+  menu_keyboard: {label: 選單, send: FUNCTION, command: menu_keyboard}
+  clipboard_window: {label: 剪貼, send: FUNCTION, command: clipboard_window, option: "0"}
+  liquid_keyboard_emoji: {label: "🙂", send: FUNCTION, command: liquid_keyboard, option: emoji}
+  liquid_keyboard_switch: {label: 更多, send: FUNCTION, command: liquid_keyboard, option: 更多}
+  liquid_keyboard_exit: {label: 返回, send: FUNCTION, command: liquid_keyboard, option: "-1"}
+  Color_switch: {label: 配色, send: PROG_RED}
+  Theme_settings: {label: 主題, send: SETTINGS, option: theme}
+  Settings: {label: 設定, send: SETTINGS}
+  Menu: {label: 方案, send: MENU}
+  IME_switch: {label: "🌐", functional: true, send: LANGUAGE_SWITCH}
+  Date: {label: 日期, command: date, option: "yyyy-MM-dd"}
+  Time: {label: 時間, command: date, option: "HH:mm:ss"}
+
+preset_keyboards:
+  default:
+    name: 現代26鍵
+    author: "Trime Optimization"
+    ascii_mode: 0
+    columns: 10
+    width: 10
+    height: 45
+    lock: true
+    keys:
+      - {click: q, long_click: "1", swipe_up: "1"}
+      - {click: w, long_click: "2", swipe_up: "2"}
+      - {click: e, long_click: "3", swipe_up: "3"}
+      - {click: r, long_click: "4", swipe_up: "4"}
+      - {click: t, long_click: "5", swipe_up: "5"}
+      - {click: y, long_click: "6", swipe_up: "6"}
+      - {click: u, long_click: "7", swipe_up: "7"}
+      - {click: i, long_click: "8", swipe_up: "8"}
+      - {click: o, long_click: "9", swipe_up: "9"}
+      - {click: p, long_click: "0", swipe_up: "0"}
+      - {width: 5}
+      - {click: a, long_click: select_all}
+      - {click: s, long_click: "@"}
+      - {click: d, long_click: "#"}
+      - {click: f, long_click: "$"}
+      - {click: g, long_click: "%"}
+      - {click: h, long_click: "&"}
+      - {click: j, long_click: "*"}
+      - {click: k, long_click: "("}
+      - {click: l, long_click: ")"}
+      - {width: 5}
+      - {click: Shift_L, send_bindings: false, width: 15}
+      - {click: z, long_click: "-"}
+      - {click: x, long_click: cut}
+      - {click: c, long_click: copy}
+      - {click: v, long_click: paste}
+      - {click: b, long_click: "'"}
+      - {click: n, long_click: '"'}
+      - {click: m, long_click: "?"}
+      - {click: BackSpace, swipe_left: Escape, width: 15}
+      - {click: Keyboard_symbols, long_click: Keyboard_number, width: 15}
+      - {click: Mode_switch, long_click: Menu, width: 10}
+      - {click: ",", label: "，", ascii: ",", long_click: "<", width: 10}
+      - {click: space, width: 30}
+      - {click: ".", label: "。", ascii: ".", long_click: ">", width: 10}
+      - {click: OfflineVoice, width: 10}
+      - {click: Return, composing: Return1, long_click: CommitComment, width: 15, key_back_color: benter, key_text_color: tenter, key_symbol_color: tenter, key_border_color: benter, hilited_key_back_color: hbenter, hilited_key_text_color: htenter, hilited_key_symbol_color: htenter, hilited_key_border_color: hbenter}
+
+  double_pinyin:
+    name: 自然碼雙拼
+    author: "Trime Optimization"
+    ascii_mode: 0
+    ascii_keyboard: qwerty
+    columns: 10
+    width: 10
+    height: 45
+    lock: true
+    keys:
+      - {click: q, hint: "iu", long_click: "1", swipe_up: "1"}
+      - {click: w, hint: "ia ua", long_click: "2", swipe_up: "2"}
+      - {click: e, hint: "e", long_click: "3", swipe_up: "3"}
+      - {click: r, hint: "uan", long_click: "4", swipe_up: "4"}
+      - {click: t, hint: "ue ve", long_click: "5", swipe_up: "5"}
+      - {click: y, hint: "uai ing", long_click: "6", swipe_up: "6"}
+      - {click: u, hint: "sh u", long_click: "7", swipe_up: "7"}
+      - {click: i, hint: "ch i", long_click: "8", swipe_up: "8"}
+      - {click: o, hint: "o uo", long_click: "9", swipe_up: "9"}
+      - {click: p, hint: "un", long_click: "0", swipe_up: "0"}
+      - {width: 5}
+      - {click: a, hint: "a", long_click: select_all}
+      - {click: s, hint: "ong", long_click: "@"}
+      - {click: d, hint: "iang uang", long_click: "#"}
+      - {click: f, hint: "en", long_click: "$"}
+      - {click: g, hint: "eng", long_click: "%"}
+      - {click: h, hint: "ang", long_click: "&"}
+      - {click: j, hint: "an", long_click: "*"}
+      - {click: k, hint: "ao", long_click: "("}
+      - {click: l, hint: "ai", long_click: ")"}
+      - {width: 5}
+      - {click: Shift_L, send_bindings: false, width: 15}
+      - {click: z, hint: "ei", long_click: "-"}
+      - {click: x, hint: "ie", long_click: cut}
+      - {click: c, hint: "iao", long_click: copy}
+      - {click: v, hint: "zh ui", long_click: paste}
+      - {click: b, hint: "ou", long_click: "'"}
+      - {click: n, hint: "in", long_click: '"'}
+      - {click: m, hint: "ian", long_click: "?"}
+      - {click: BackSpace, swipe_left: Escape, width: 15}
+      - {click: Keyboard_symbols, long_click: Keyboard_number, width: 15}
+      - {click: Mode_switch, long_click: Menu, width: 10}
+      - {click: ",", label: "，", paging: Page_Up, long_click: "<", width: 10}
+      - {click: space, width: 30}
+      - {click: ".", label: "。", paging: Page_Down, long_click: ">", width: 10}
+      - {click: OfflineVoice, width: 10}
+      - {click: Return, composing: Return1, long_click: CommitComment, width: 15, key_back_color: benter, key_text_color: tenter, key_symbol_color: tenter, key_border_color: benter, hilited_key_back_color: hbenter, hilited_key_text_color: htenter, hilited_key_symbol_color: htenter, hilited_key_border_color: hbenter}
+
+  qwerty:
+    name: 現代英文26鍵
+    author: "Trime Optimization"
+    ascii_mode: 1
+    columns: 10
+    width: 10
+    height: 45
+    lock: true
+    keys:
+      - {click: q, long_click: "1", swipe_up: "1"}
+      - {click: w, long_click: "2", swipe_up: "2"}
+      - {click: e, long_click: "3", swipe_up: "3"}
+      - {click: r, long_click: "4", swipe_up: "4"}
+      - {click: t, long_click: "5", swipe_up: "5"}
+      - {click: y, long_click: "6", swipe_up: "6"}
+      - {click: u, long_click: "7", swipe_up: "7"}
+      - {click: i, long_click: "8", swipe_up: "8"}
+      - {click: o, long_click: "9", swipe_up: "9"}
+      - {click: p, long_click: "0", swipe_up: "0"}
+      - {width: 5}
+      - {click: a, long_click: select_all}
+      - {click: s, long_click: "@"}
+      - {click: d, long_click: "#"}
+      - {click: f, long_click: "$"}
+      - {click: g, long_click: "%"}
+      - {click: h, long_click: "&"}
+      - {click: j, long_click: "*"}
+      - {click: k, long_click: "("}
+      - {click: l, long_click: ")"}
+      - {width: 5}
+      - {click: Shift_L, send_bindings: false, width: 15}
+      - {click: z, long_click: "-"}
+      - {click: x, long_click: cut}
+      - {click: c, long_click: copy}
+      - {click: v, long_click: paste}
+      - {click: b, long_click: "'"}
+      - {click: n, long_click: '"'}
+      - {click: m, long_click: "?"}
+      - {click: BackSpace, swipe_left: Escape, width: 15}
+      - {click: Keyboard_symbols, long_click: Keyboard_number, width: 15}
+      - {click: Mode_switch, long_click: Menu, width: 10}
+      - {click: ",", long_click: "<", width: 10}
+      - {click: space, width: 30}
+      - {click: ".", long_click: ">", width: 10}
+      - {click: OfflineVoice, width: 10}
+      - {click: Return, composing: Return1, long_click: CommitComment, width: 15, key_back_color: benter, key_text_color: tenter, key_symbol_color: tenter, key_border_color: benter, hilited_key_back_color: hbenter, hilited_key_text_color: htenter, hilited_key_symbol_color: htenter, hilited_key_border_color: hbenter}
+
+  number:
+    name: 現代數字
+    author: "Trime Optimization"
+    ascii_mode: 1
+    width: 25
+    height: 45
+    keys:
+      - {click: "+"}
+      - {click: KP_1, label: "1", width: 23.3}
+      - {click: KP_2, label: "2", width: 23.4}
+      - {click: KP_3, label: "3", width: 23.3}
+      - {click: BackSpace, width: 15}
+      - {click: "-"}
+      - {click: KP_4, label: "4", width: 23.3}
+      - {click: KP_5, label: "5", width: 23.4}
+      - {click: KP_6, label: "6", width: 23.3}
+      - {click: "%"}
+      - {click: "*"}
+      - {click: KP_7, label: "7", width: 23.3}
+      - {click: KP_8, label: "8", width: 23.4}
+      - {click: KP_9, label: "9", width: 23.3}
+      - {click: "/"}
+      - {click: Keyboard_default, long_click: Keyboard_symbols, width: 15}
+      - {click: ".", width: 23.3}
+      - {click: KP_0, label: "0", width: 23.4}
+      - {click: space, label: "␣", width: 23.3}
+      - {click: Return, width: 15, key_back_color: benter, key_text_color: tenter, key_symbol_color: tenter, key_border_color: benter, hilited_key_back_color: hbenter, hilited_key_text_color: htenter, hilited_key_symbol_color: htenter, hilited_key_border_color: hbenter}
+
+  symbols:
+    name: 現代符號
+    author: "Trime Optimization"
+    ascii_mode: 1
+    columns: 10
+    width: 10
+    height: 37
+    keys:
+      - {click: "1"}
+      - {click: "2"}
+      - {click: "3"}
+      - {click: "4"}
+      - {click: "5"}
+      - {click: "6"}
+      - {click: "7"}
+      - {click: "8"}
+      - {click: "9"}
+      - {click: "0"}
+      - {click: "~", long_click: "`"}
+      - {click: "!"}
+      - {click: "@"}
+      - {click: "#"}
+      - {click: "$"}
+      - {click: "%"}
+      - {click: "^"}
+      - {click: "&"}
+      - {click: "*"}
+      - {click: "￥"}
+      - {click: "(", long_click: "{"}
+      - {click: ")", long_click: "}"}
+      - {click: "[", long_click: "【"}
+      - {click: "]", long_click: "】"}
+      - {click: "「", long_click: "『"}
+      - {click: "」", long_click: "』"}
+      - {click: "、", ascii: "\\", long_click: "|"}
+      - {click: "/", long_click: "\\"}
+      - {click: ":"}
+      - {click: ";"}
+      - {click: "+"}
+      - {click: "-", long_click: "_"}
+      - {click: "="}
+      - {click: "《", ascii: "<"}
+      - {click: "》", ascii: ">"}
+      - {click: "“", ascii: '"', long_click: "‘"}
+      - {click: "”", ascii: "'", long_click: "’"}
+      - {click: "，", ascii: ","}
+      - {click: "？", ascii: "?"}
+      - {click: BackSpace, long_click: Escape}
+      - {click: Keyboard_default, long_click: Menu, width: 15}
+      - {click: Keyboard_number, long_click: Color_switch, width: 15}
+      - {click: space, width: 35}
+      - {click: "。", ascii: ".", width: 10}
+      - {click: liquid_keyboard_switch, width: 10}
+      - {click: Return, width: 15, key_back_color: benter, key_text_color: tenter, key_symbol_color: tenter, key_border_color: benter, hilited_key_back_color: hbenter, hilited_key_text_color: htenter, hilited_key_symbol_color: htenter, hilited_key_border_color: hbenter}
+
+liquid_keyboard:
+  row: 5
+  row_land: 4
+  key_height: 38
+  key_height_land: 35
+  single_width: 56
+  vertical_gap: 6
+  margin_x: 6
+  fixed_key_bar:
+    position: bottom
+    keys:
+      - liquid_keyboard_exit
+      - space1
+      - BackSpace
+      - Return2
+      - clipboard_window
+      - liquid_keyboard_switch
+  keyboards: [emoji, math, ascii, cn, symbol, history, tabs]
+  tabs:
+    name: 更多
+    type: TABS
+  history:
+    name: 常用
+    type: HISTORY
+  emoji:
+    name: 表情
+    type: SINGLE
+    keys: "🙂😂🤣😆🙃😅🥺😎👀🙈🙉🙊😄🤐🤔❤💔🌹👌👍🙏👏💪🎉🔥✨"
+  math:
+    name: 數學
+    type: SINGLE
+    keys: "≈＝≠≌<>≤≥≡()[]{}-+±×*/÷&∥%‰°′″∞∑∏∈∵∴⊥∝∨∪√"
+  ascii:
+    name: 英文
+    type: SINGLE
+    keys: ",.?!:;/\\|*-+=$`'\"^~@#%&()[]{}_"
+  cn:
+    name: 中文
+    type: SINGLE
+    keys: "，。？！：；、“”‘’……—（）【】《》「」『』～"
+  symbol:
+    name: 特殊
+    type: SINGLE
+    keys: "△▽○◇□☆▲▼●◆■★▷◁▶◀✅❌☀🌙⭐⚡☎✉🔍🌐"

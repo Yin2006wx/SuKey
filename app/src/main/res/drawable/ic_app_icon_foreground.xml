@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle bottom keycap depth base -->
+    <path
+        android:fillColor="#2A313E"
+        android:pathData="M36,33 L72,33 A10,10 0 0,1 82,43 L82,69 A10,10 0 0,1 72,79 L36,79 A10,10 0 0,1 26,69 L26,43 A10,10 0 0,1 36,33 Z" />
+    <!-- Crisp minimalist floating keycap face -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M36,29 L72,29 A10,10 0 0,1 82,39 L82,64 A10,10 0 0,1 72,74 L36,74 A10,10 0 0,1 26,64 L26,39 A10,10 0 0,1 36,29 Z" />
+    <!-- Minimalist tactile key glyphs (two subtle key dots + signature sapphire spacebar accent) -->
+    <path
+        android:fillColor="#1B1F24"
+        android:pathData="M37,43 A3,3 0 1,1 43,43 A3,3 0 1,1 37,43 Z" />
+    <path
+        android:fillColor="#1B1F24"
+        android:pathData="M51,43 A3,3 0 1,1 57,43 A3,3 0 1,1 51,43 Z" />
+    <path
+        android:fillColor="#1B1F24"
+        android:pathData="M65,43 A3,3 0 1,1 71,43 A3,3 0 1,1 65,43 Z" />
+    <!-- Signature minimalist sapphire accent bar -->
+    <path
+        android:fillColor="#1967D2"
+        android:pathData="M41,57 L67,57 A3,3 0 0,1 67,63 L41,63 A3,3 0 0,1 41,57 Z" />
+</vector>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material 3 Dark Color Roles (SuKey Minimalist Obsidian) -->
+    <color name="md_theme_primary">#8AB4F8</color>
+    <color name="md_theme_onPrimary">#062E6F</color>
+    <color name="md_theme_primaryContainer">#1A3A6E</color>
+    <color name="md_theme_onPrimaryContainer">#D8E6FF</color>
+    <color name="md_theme_secondary">#B8C7DC</color>
+    <color name="md_theme_onSecondary">#243140</color>
+    <color name="md_theme_secondaryContainer">#2A3441</color>
+    <color name="md_theme_onSecondaryContainer">#DCE6F4</color>
+    <color name="md_theme_surface">#111317</color>
+    <color name="md_theme_surfaceContainerLowest">#0D0F12</color>
+    <color name="md_theme_surfaceContainerLow">#191C22</color>
+    <color name="md_theme_surfaceContainer">#1F232A</color>
+    <color name="md_theme_surfaceContainerHigh">#272C35</color>
+    <color name="md_theme_onSurface">#E8ECF2</color>
+    <color name="md_theme_onSurfaceVariant">#A3AEBD</color>
+    <color name="md_theme_outline">#6E7987</color>
+    <color name="md_theme_outlineVariant">#2C323C</color>
+
+    <!-- Legacy aliases kept for compatibility -->
+    <color name="colorPrimary">@color/md_theme_surface</color>
+    <color name="colorPrimaryDark">@color/md_theme_surface</color>
+    <color name="colorAccent">@color/md_theme_primary</color>
+    <color name="colorAccentDark">#60A5FA</color>
+    <color name="appSurfaceBackground">@color/md_theme_surface</color>
+    <color name="toolbarForegroundColor">@color/md_theme_onSurface</color>
+    <color name="toolbarSubtitleColor">@color/md_theme_onSurfaceVariant</color>
+    <color name="toolbarDividerColor">@color/md_theme_outlineVariant</color>
+</resources>
