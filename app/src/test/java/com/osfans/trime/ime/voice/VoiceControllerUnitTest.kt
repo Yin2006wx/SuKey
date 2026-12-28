@@ -258,6 +258,15 @@ class VoiceControllerUnitTest :
             VoiceInputController.appendSegment("你好", "世界") shouldBe "你好世界"
             VoiceInputController.appendSegment("hello", "world") shouldBe "hello world"
             VoiceInputController.appendSegment("", "测试") shouldBe "测试"
+            VoiceInputState.Listening(committedText = "hello", partialText = "world").fullText shouldBe "hello world"
+            VoskOfflineVoiceRecognizer.normalizeTranscript("hello   world  你好 世界") shouldBe "hello world 你好世界"
+        }
+
+        test("VoiceModelManager accepts bundled offline model including 0-byte online_cmvn.conf") {
+            val bundledModelDir = File("src/main/assets/voice-model/cn")
+            if (bundledModelDir.isDirectory) {
+                VoiceModelManager.missingRequiredModelFiles(bundledModelDir) shouldBe emptyList()
+            }
         }
 
         test("cancelling during LoadingModel returns to Idle without MODEL_LOAD_FAILED") {

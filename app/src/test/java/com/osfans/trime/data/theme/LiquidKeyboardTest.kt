@@ -165,4 +165,37 @@ class LiquidKeyboardTest :
                 decode("name: test\nliquid_keyboard: 3").liquidKeyboard shouldBe LiquidKeyboard()
             }
         }
+
+        Given("a liquid keyboard with localized display names") {
+            val keyboard = decode(
+                """
+            name: test
+            liquid_keyboard:
+              keyboards: [emoji, history, tabs]
+              emoji:
+                name: 表情
+                type: SINGLE
+                keys: "🙂😂"
+              history:
+                name: 常用
+                type: HISTORY
+              tabs:
+                name: 更多
+                type: TABS
+            """,
+            ).liquidKeyboard
+
+            Then("findIndexByArg matches by id, localized label, or DataType") {
+                keyboard.findIndexByArg("emoji") shouldBe 0
+                keyboard.findIndexByArg("EMOJI") shouldBe 0
+                keyboard.findIndexByArg("表情") shouldBe 0
+                keyboard.findIndexByArg("history") shouldBe 1
+                keyboard.findIndexByArg("常用") shouldBe 1
+                keyboard.findIndexByArg("更多") shouldBe 2
+                keyboard.findIndexByArg("TABS") shouldBe 2
+                keyboard.findIndexByArg("-1") shouldBe -1
+                keyboard.findIndexByArg("") shouldBe -1
+                keyboard.findIndexByArg("unknown") shouldBe -1
+            }
+        }
     })

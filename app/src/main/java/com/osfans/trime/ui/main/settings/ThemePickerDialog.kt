@@ -4,10 +4,12 @@
 
 package com.osfans.trime.ui.main.settings
 
-import android.app.AlertDialog
 import android.content.Context
+import android.view.ContextThemeWrapper
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.LifecycleCoroutineScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.osfans.trime.R
 import com.osfans.trime.core.data.UserDataManager
 import com.osfans.trime.data.theme.ThemeManager
@@ -28,8 +30,7 @@ object ThemePickerDialog {
             }
         val selectedTheme by ThemeManager.prefs.selectedTheme
         val selectedIndex = allThemes.indexOfFirst { it.configId == selectedTheme }
-        return AlertDialog
-            .Builder(context)
+        return MaterialAlertDialogBuilder(ContextThemeWrapper(context, R.style.Theme_TrimeAppTheme))
             .apply {
                 setTitle(R.string.selected_theme)
                 if (allThemes.isEmpty()) {
@@ -42,7 +43,7 @@ object ThemePickerDialog {
                         scope.launch {
                             afterConfirm?.invoke()
                             val newItem = allThemes[which]
-                            UserDataManager.sync()
+                            withContext(Dispatchers.IO) { UserDataManager.sync() }
                             val resolvedThemeId = ThemeManager.selectTheme(newItem.configId)
                             dialog.dismiss()
                             if (resolvedThemeId != newItem.configId) {

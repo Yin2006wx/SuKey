@@ -112,6 +112,7 @@ class InlineSuggestionsUi(override val ctx: Context) : Ui {
 
     @RequiresApi(Build.VERSION_CODES.R)
     fun setScrollableViews(views: List<InlineContentView?>) {
+        clearScrollView()
         val flexbox = view(::FlexboxLayout) {
             flexWrap = FlexWrap.NOWRAP
             justifyContent = JustifyContent.CENTER

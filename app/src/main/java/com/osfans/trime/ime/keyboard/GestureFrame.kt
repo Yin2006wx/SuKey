@@ -17,12 +17,14 @@ import com.osfans.trime.ime.feedback.InputFeedbackManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import splitties.dimensions.dp
 import kotlin.math.abs
 import kotlin.math.floor
 
 open class GestureFrame(context: Context) : FrameLayout(context) {
 
     private var touchId = 0
+    private var activePointerId = MotionEvent.INVALID_POINTER_ID
     private var startX = 0f
     private var startY = 0f
     private var lastX = 0f
@@ -81,15 +83,24 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        val x = event.x
-        val y = event.y
-        when (event.actionMasked) {
+        val actionMasked = event.actionMasked
+        val pointerIndex =
+            if (activePointerId != MotionEvent.INVALID_POINTER_ID) {
+                event.findPointerIndex(activePointerId).takeIf { it >= 0 } ?: 0
+            } else {
+                0
+            }
+        val x = event.getX(pointerIndex)
+        val y = event.getY(pointerIndex)
+        when (actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (!isEnabled) return false
+                cancelJobs()
+                activePointerId = event.getPointerId(0)
                 touchId = (touchId + 1) and 0xFFFF
                 val currentTouchId = touchId
-                startX = x
-                startY = y
+                startX = event.getX(0)
+                startY = event.getY(0)
                 lastX = startX
                 startTime = SystemClock.elapsedRealtime()
 
@@ -98,9 +109,11 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
                 swipeTriggered = false
                 lastSwipeBehavior = KeyBehavior.CLICK
 
-                drawableHotspotChanged(x, y)
+                drawableHotspotChanged(startX, startY)
                 isPressed = true
-                if (vibrateOnKeyPress) InputFeedbackManager.keyPressVibrate(this)
+                if (vibrateOnKeyPress) {
+                    InputFeedbackManager.keyPressVibrate(this, InputFeedbackManager.HapticType.KEY_PRESS)
+                }
                 onPress?.invoke()
 
                 if (hasLongPress || isRepeatable || hasPopup) {
@@ -119,39 +132,61 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
 
                 onMove?.invoke(x, y, isLongPressed)
 
-                if ((isSlideCursor || isSlideDelete) && onSlide != null && !isLongPressed && swipeTravel > 0) {
+                val swipeTravelPx = dp(swipeTravel).toFloat()
+                val slideStepPx = dp(slideStepSize).toFloat().coerceAtLeast(1f)
+
+                if ((isSlideCursor || isSlideDelete) && onSlide != null && !isLongPressed && swipeTravelPx > 0f) {
                     if (!slideActivated) {
-                        if (abs(dx) >= swipeTravel) {
+                        if (abs(dx) >= swipeTravelPx) {
                             slideActivated = true
                             lastX = startX
                         }
                     }
 
                     if (slideActivated) {
-                        val step = getNStep(lastX, x, slideStepSize.toFloat())
+                        val step = getNStep(lastX, x, slideStepPx)
                         if (step != 0) {
+                            if (vibrateOnKeyPress) {
+                                InputFeedbackManager.keyPressVibrate(this, InputFeedbackManager.HapticType.GESTURE_TICK)
+                            }
                             onSlide?.invoke(step, x, y)
                             lastX = x
                         }
                     }
                 }
 
-                if (!isLongPressed) {
+                if (!isLongPressed && !slideActivated) {
                     val behavior = detectSwipe(dx, dy)
                     if (behavior != lastSwipeBehavior) {
-                        lastSwipeBehavior = behavior
-                        if (behavior != KeyBehavior.CLICK) {
-                            onSwipe?.invoke(behavior)
+                        if (vibrateOnKeyPress && behavior != KeyBehavior.CLICK) {
+                            InputFeedbackManager.keyPressVibrate(this, InputFeedbackManager.HapticType.GESTURE_TICK)
                         }
+                        lastSwipeBehavior = behavior
+                        onSwipe?.invoke(behavior)
                     }
                 }
 
                 return true
             }
 
+            MotionEvent.ACTION_POINTER_UP -> {
+                val upIndex = event.actionIndex
+                if (event.getPointerId(upIndex) == activePointerId) {
+                    val newIndex = if (upIndex == 0) 1 else 0
+                    if (newIndex < event.pointerCount) {
+                        activePointerId = event.getPointerId(newIndex)
+                        startX = event.getX(newIndex)
+                        startY = event.getY(newIndex)
+                        lastX = startX
+                    }
+                }
+                return true
+            }
+
             MotionEvent.ACTION_UP -> {
                 val dx = x - startX
                 val dy = y - startY
+                activePointerId = MotionEvent.INVALID_POINTER_ID
 
                 isPressed = false
                 if (vibrateOnKeyRelease) InputFeedbackManager.keyPressVibrate(this)
@@ -166,6 +201,13 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
                 if (isLongPressed) {
                     dispatchBehavior(KeyBehavior.LONG_CLICK, true)
                     return true
+                }
+
+                if (!swipeTriggered) {
+                    val finalSwipe = detectSwipe(dx, dy)
+                    if (swipeTriggered) {
+                        lastSwipeBehavior = finalSwipe
+                    }
                 }
 
                 if (swipeTriggered) {
@@ -191,6 +233,7 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
                 } else {
                     lastTapTime = now
                     if (hasLazyDouble && !hasDouble) {
+                        onCancel?.invoke()
                         doubleTapJob = lifecycleScope.launch {
                             delay(doubleTapTimeout.toLong())
                             if (lastTapTime == now) {
@@ -206,6 +249,7 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
             }
 
             MotionEvent.ACTION_CANCEL -> {
+                activePointerId = MotionEvent.INVALID_POINTER_ID
                 isPressed = false
                 cancelJobs()
 
@@ -221,6 +265,12 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
         return true
     }
 
+    override fun onDetachedFromWindow() {
+        activePointerId = MotionEvent.INVALID_POINTER_ID
+        cancelJobs()
+        super.onDetachedFromWindow()
+    }
+
     private fun startLongPressJob(currentTouchId: Int) {
         longPressJob = lifecycleScope.launch {
             delay(longPressTimeout.toLong())
@@ -228,7 +278,9 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
             if (swipeTriggered || slideActivated) return@launch
             isLongPressed = true
 
-            if (vibrateOnKeyPress) InputFeedbackManager.keyPressVibrate(this@GestureFrame, true)
+            if (vibrateOnKeyPress) {
+                InputFeedbackManager.keyPressVibrate(this@GestureFrame, InputFeedbackManager.HapticType.LONG_PRESS)
+            }
 
             if (isRepeatable) {
                 startRepeatJob()
@@ -240,14 +292,12 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
 
     private fun startRepeatJob() {
         repeatJob = lifecycleScope.launch {
-            try {
-                while (true) {
-                    if (vibrateOnKeyRepeat) InputFeedbackManager.keyPressVibrate(this@GestureFrame)
-                    dispatchBehavior(KeyBehavior.CLICK, true)
-                    delay(repeatInterval.toLong())
+            while (true) {
+                if (vibrateOnKeyRepeat) {
+                    InputFeedbackManager.keyPressVibrate(this@GestureFrame, InputFeedbackManager.HapticType.KEY_REPEAT)
                 }
-            } finally {
-                onCancel?.invoke()
+                dispatchBehavior(KeyBehavior.CLICK, true)
+                delay(repeatInterval.toLong())
             }
         }
     }
@@ -265,9 +315,12 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
             0f
         }
 
+        val travelThresholdPx = dp(swipeTravel).toFloat()
+        val velocityThresholdPx = dp(swipeVelocity).toFloat()
+
         val isSwipe =
-            (swipeTravel > 0 && distance >= swipeTravel) ||
-                (swipeVelocity > 0 && velocity >= swipeVelocity)
+            (travelThresholdPx > 0f && distance >= travelThresholdPx) ||
+                (velocityThresholdPx > 0f && velocity >= velocityThresholdPx)
         swipeTriggered = isSwipe
 
         if (!isSwipe) return KeyBehavior.CLICK

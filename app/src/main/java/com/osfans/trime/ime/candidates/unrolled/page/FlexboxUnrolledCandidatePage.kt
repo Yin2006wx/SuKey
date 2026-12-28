@@ -65,6 +65,21 @@ class FlexboxUnrolledCandidatePage(di: DI) : BaseUnrolledCandidatePage(di) {
         }
     }
 
+    private fun syncPageButtons() {
+        layoutManager.apply {
+            val count = itemCount
+            if (count <= 0) {
+                candidateLayout.pageUpBtn.isEnabled = false
+                candidateLayout.pageDnBtn.isEnabled = false
+                return
+            }
+            val first = findFirstCompletelyVisibleItemPosition()
+            val last = findLastCompletelyVisibleItemPosition()
+            candidateLayout.pageUpBtn.isEnabled = first > 0
+            candidateLayout.pageDnBtn.isEnabled = last in 0 until count - 1
+        }
+    }
+
     override fun onCreateCandidateLayout(): UnrolledCandidateLayout = UnrolledCandidateLayout(context, scope).apply {
         recyclerView.apply {
             adapter = this@FlexboxUnrolledCandidatePage.adapter
@@ -72,14 +87,15 @@ class FlexboxUnrolledCandidatePage(di: DI) : BaseUnrolledCandidatePage(di) {
             addItemDecoration(FlexboxHorizontalDecoration(separatorDrawable))
             addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                    this@FlexboxUnrolledCandidatePage.layoutManager.apply {
-                        val first = findFirstCompletelyVisibleItemPosition()
-                        val last = findLastCompletelyVisibleItemPosition()
-                        candidateLayout.pageUpBtn.isEnabled = first > 0
-                        candidateLayout.pageDnBtn.isEnabled = last in 0 until itemCount - 1
-                    }
+                    syncPageButtons()
                 }
             })
+            addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                post { syncPageButtons() }
+            }
+        }
+        this@FlexboxUnrolledCandidatePage.adapter.addLoadStateListener {
+            recyclerView.post { syncPageButtons() }
         }
     }
 

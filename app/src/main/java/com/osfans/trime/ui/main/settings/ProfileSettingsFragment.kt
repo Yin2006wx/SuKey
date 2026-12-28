@@ -8,12 +8,13 @@ package com.osfans.trime.ui.main.settings
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
-import androidx.appcompat.app.AlertDialog
+import androidx.annotation.Keep
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.SwitchPreferenceCompat
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.osfans.trime.R
 import com.osfans.trime.core.data.DataManager
 import com.osfans.trime.core.data.DataStorageMode
@@ -47,10 +48,13 @@ class ProfileSettingsFragment : PaddingPreferenceFragment() {
     /** Set while the picker runs as part of switching the storage mode to external sync. */
     private var pendingExternalSyncSetup = false
 
+    @field:Keep
     private val onBackgroundSyncEnable = PreferenceDelegate.OnChangeListener<Boolean> { _, v ->
         editSyncIntervalPreference.isEnabled = v
+        viewModel.restartBackgroundSyncWork.value = true
     }
 
+    @field:Keep
     private val onSyncIntervalChange =
         PreferenceDelegate.OnChangeListener<Int> { _, _ ->
             if (backgroundSyncEnable.getValue()) {
@@ -58,10 +62,12 @@ class ProfileSettingsFragment : PaddingPreferenceFragment() {
             }
         }
 
+    @field:Keep
     private val onDataPathChange = PreferenceDelegate.OnChangeListener<String> { _, _ ->
         updateDataPathSummary()
     }
 
+    @field:Keep
     private val onStorageModeChange =
         PreferenceDelegate.OnChangeListener<DataStorageMode> { _, _ ->
             updateStorageModeUi()
@@ -152,8 +158,7 @@ class ProfileSettingsFragment : PaddingPreferenceFragment() {
     }
 
     private fun promptSelectAnotherDirectory() {
-        AlertDialog
-            .Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setMessage(R.string.select_another_directory_to_sync)
             .setPositiveButton(R.string.select_another_directory) { _, _ ->
                 // The current folder stays in place until the user picks another one.
@@ -164,8 +169,7 @@ class ProfileSettingsFragment : PaddingPreferenceFragment() {
 
     private fun promptExternalSyncFolderSelection() {
         val ctx = requireContext()
-        AlertDialog
-            .Builder(ctx)
+        MaterialAlertDialogBuilder(ctx)
             .setMessage(R.string.external_sync_select_folder_message)
             .setPositiveButton(R.string.setup__select_data_path) { _, _ ->
                 pendingExternalSyncSetup = true
@@ -187,8 +191,7 @@ class ProfileSettingsFragment : PaddingPreferenceFragment() {
         prefs.dataStorageMode.setValue(DataStorageMode.APP_STORAGE)
         updateStorageModeUi()
         updateDataPathSummary()
-        AlertDialog
-            .Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setMessage(R.string.external_sync_fallback_app_storage)
             .setPositiveButton(android.R.string.ok, null)
             .show()
@@ -330,8 +333,7 @@ class ProfileSettingsFragment : PaddingPreferenceFragment() {
                 addPreference(R.string.reset, R.string.reset_hint) {
                     val items = ctx.assets.list("shared") ?: return@addPreference
                     val checked = BooleanArray(items.size) { false }
-                    AlertDialog
-                        .Builder(ctx)
+                    MaterialAlertDialogBuilder(ctx)
                         .setTitle(R.string.reset)
                         .setMultiChoiceItems(items, checked) { _, id, isChecked ->
                             checked[id] = isChecked

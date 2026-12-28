@@ -7,6 +7,7 @@ package com.osfans.trime.ime.core
 
 import android.annotation.SuppressLint
 import android.content.res.Resources
+import android.view.ContextThemeWrapper
 import android.view.View
 import android.view.WindowInsets
 import android.widget.PopupMenu
@@ -73,7 +74,7 @@ abstract class BaseInputView(
     fun showCandidateActionMenu(idx: Int, text: String, view: View, global: Boolean) {
         candidateActionMenu?.dismiss()
         candidateActionMenu = null
-        val highlightColor = scope.colors.hilitedCandidateTextColor
+        val highlightColor = scope.colors.hilitedTextColor
         val title = buildSpannedString {
             bold {
                 color(highlightColor) { append(text) }
@@ -81,8 +82,9 @@ abstract class BaseInputView(
         }
         service.lifecycleScope.launch {
             InputFeedbackManager.keyPressVibrate(view, longPress = true)
+            val popupCtx = ContextThemeWrapper(themedContext, R.style.Theme_TrimeAppTheme)
             candidateActionMenu =
-                PopupMenu(themedContext, view).apply {
+                PopupMenu(popupCtx, view).apply {
                     menu.add(title).apply {
                         isEnabled = false
                     }

@@ -52,7 +52,9 @@ class LiquidPage(di: DI) :
                 LiquidKeyboard.DataType.TABS -> {
                     val realPosition = scope.theme.liquidKeyboard.getTagList()
                         .indexOfFirst { it.label == this.text }
-                    setDataByIndex(realPosition)
+                    if (realPosition >= 0) {
+                        setDataByIndex(realPosition)
+                    }
                 }
 
                 else -> {
@@ -94,7 +96,6 @@ class LiquidPage(di: DI) :
     }
 
     override fun barSpec(): InputBarSpec = InputBarSpec(
-        showTitle = false,
         external = liquidLayout.tabsUi.root,
     )
 
@@ -119,7 +120,8 @@ class LiquidPage(di: DI) :
     }
 
     fun setDataByIndex(i: Int) {
-        val tag = scope.theme.liquidKeyboard.getTagList()[i]
+        if (!::liquidLayout.isInitialized) return
+        val tag = scope.theme.liquidKeyboard.getTagList().getOrNull(i) ?: return
         currentDataType = tag.type
         liquidLayout.tabsUi.activateTab(i)
         when (tag.type) {

@@ -46,6 +46,13 @@ interface ClipboardDao {
     @Query("DELETE FROM ${ClipboardEntity.TABLE_NAME} WHERE timestamp<:timestamp AND pinned=0")
     suspend fun deleteUnpinnedEarlierThan(timestamp: Long)
 
+    @Query(
+        "DELETE FROM ${ClipboardEntity.TABLE_NAME} WHERE pinned=0 AND id NOT IN (" +
+            "SELECT id FROM ${ClipboardEntity.TABLE_NAME} WHERE pinned=0 ORDER BY timestamp DESC, id DESC LIMIT :limit" +
+            ")",
+    )
+    suspend fun trimUnpinnedToLimit(limit: Int)
+
     @Query("SELECT * FROM ${ClipboardEntity.TABLE_NAME} ORDER BY pinned DESC, timestamp DESC")
     fun all(): PagingSource<Int, ClipboardEntity>
 

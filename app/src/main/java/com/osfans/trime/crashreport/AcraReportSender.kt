@@ -8,7 +8,6 @@ package com.osfans.trime.crashreport
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.os.Process
 import android.util.Log
 import org.acra.ReportField
 import org.acra.data.CrashReportData
@@ -21,10 +20,13 @@ class AcraReportSender : ReportSender {
         errorContent: CrashReportData,
     ) {
         try {
+            // AcraReportSender runs inside the separate ':acra' process, so Process.myPid()
+            // is not the crashed IME/app process. Pass 0 so CrashReportActivity resolves
+            // the recorded crashed PID via TrimeApplication.getLastPid().
             CrashReport.deliver(
                 context,
                 errorContent.getString(ReportField.STACK_TRACE).orEmpty(),
-                Process.myPid(),
+                0,
             )
         } catch (e: Exception) {
             Log.w("AcraReportSender", "Failed to deliver crash report", e)

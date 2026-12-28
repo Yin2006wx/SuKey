@@ -27,6 +27,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import splitties.systemservices.notificationManager
 import timber.log.Timber
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -49,12 +50,12 @@ object RimeDaemon {
 
     private val rimeImpl by lazy { object : RimeApi by realRime {} }
 
-    private val connections = mutableMapOf<String, RimeConnection>()
+    private val connections = ConcurrentHashMap<String, RimeConnection>()
 
     private val lock = ReentrantLock()
 
     private fun establish(name: String) = object : RimeConnection {
-        private inline fun <T> ensureEstablished(block: () -> T) = if (name in connections) {
+        private inline fun <T> ensureEstablished(block: () -> T) = if (connections.containsKey(name)) {
             block()
         } else {
             throw IllegalStateException("Connection $name is not established")
@@ -113,9 +114,7 @@ object RimeDaemon {
     }
 
     fun connect(name: String): RimeConnection = lock.withLock {
-        if (name in connections) {
-            return@withLock connections.getValue(name)
-        }
+        connections[name]?.let { return@withLock it }
         if (realRime.lifecycle.currentState == RimeLifecycle.State.STOPPED) {
             Timber.d("RimeDaemon start rime")
             if (!realRime.startup()) {
@@ -128,7 +127,7 @@ object RimeDaemon {
     }
 
     fun disconnect(name: String): Unit = lock.withLock {
-        if (name !in connections) {
+        if (!connections.containsKey(name)) {
             return
         }
         connections -= name
@@ -182,7 +181,11 @@ object RimeDaemon {
             }
         }
         realRime.finalize()
-        realRime.startup()
+        val started = realRime.startup()
+        if (!started) {
+            if (!fullCheck) notificationManager.cancel(id)
+            return@withLock
+        }
         TrimeApplication.getInstance().coroutineScope.launch {
             realRime.lifecycle.whenReady {
                 notificationManager.cancel(id)
@@ -190,7 +193,7 @@ object RimeDaemon {
         }
     }
 
-    fun stopRime() {
+    fun stopRime() = lock.withLock {
         realRime.finalize()
     }
 
@@ -199,7 +202,13 @@ object RimeDaemon {
             when (it.data) {
                 RimeMessage.DeployMessage.State.Start -> {
                     DeployNotification.showProgress()
-                    withContext(Dispatchers.IO) { subprocess("logcat", "--clear") }
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            val proc = subprocess("logcat", "--clear")
+                            proc.waitFor()
+                            proc.destroy()
+                        }
+                    }
                 }
 
                 RimeMessage.DeployMessage.State.Success -> {
@@ -207,25 +216,35 @@ object RimeDaemon {
                 }
 
                 RimeMessage.DeployMessage.State.Failure -> {
+                    val log =
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                val proc = subprocess("logcat", "-v", "brief", "-s", "rime.sukey:W", "-d")
+                                try {
+                                    proc.readText().takeLast(MAX_DEPLOY_LOG_CHARS)
+                                } finally {
+                                    proc.destroy()
+                                }
+                            }.getOrDefault("")
+                        }
                     val intent =
                         Intent(appContext, LogActivity::class.java).apply {
                             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                            val log =
-                                subprocess("logcat", "-v", "brief", "-s", "rime.trime:W", "-d")
-                                    .readText()
                             putExtra(LogActivity.FROM_DEPLOY, true)
                             putExtra(LogActivity.DEPLOY_FAILURE_TRACE, log)
                         }
                     val pendingIntent =
                         PendingIntent.getActivity(
                             appContext,
-                            0,
+                            DeployNotification.MESSAGE_ID,
                             intent,
-                            PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                         )
                     DeployNotification.showFailure(pendingIntent)
                 }
             }
         }
     }
+
+    private const val MAX_DEPLOY_LOG_CHARS = 64 * 1024
 }

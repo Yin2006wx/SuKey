@@ -52,6 +52,7 @@ import com.osfans.trime.data.theme.ThemeManager
 import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.composition.CandidatesView
 import com.osfans.trime.ime.feedback.InputFeedbackManager
+import com.osfans.trime.ime.voice.VoskModelCache
 import com.osfans.trime.receiver.RimeIntentReceiver
 import com.osfans.trime.util.PackageNameCache
 import com.osfans.trime.util.any
@@ -403,6 +404,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         setInputView(newInputView)
         inputDeviceManager.setInputView(newInputView)
         inputView = newInputView
+        currentInputEditorInfo?.let { newInputView.startInput(it, restarting = true) }
         return newInputView
     }
 
@@ -424,7 +426,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         navBarManager.evaluate(window.window!!, inputDeviceManager.useVirtualKeyboard, scope.colors)
         replaceInputView(scope)
         replaceCandidateView(scope)
-        inputView?.updateEnterKeyLabel(currentInputEditorInfo)
+        currentInputEditorInfo?.let { inputView?.updateEnterKeyLabel(it) }
     }
 
     /**
@@ -456,6 +458,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         // Built keyboards are rebuildable at any time, so any memory pressure is a good
         // moment to drop the ones that are not currently shown.
         inputView?.trimMemory()
+        VoskModelCache.trimMemory(level)
     }
 
     override fun onDestroy() {
@@ -480,11 +483,14 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
     private fun handleReturnKey() {
         val info = currentInputEditorInfo
-        val action = EditorEnterAction.resolve(info.inputType, info.imeOptions, info.actionId, info.actionLabel)
+        val action =
+            info?.let {
+                EditorEnterAction.resolve(it.inputType, it.imeOptions, it.actionId, it.actionLabel)
+            }
         if (action == null) {
             sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
         } else {
-            currentInputConnection.performEditorAction(action)
+            currentInputConnection?.performEditorAction(action)
         }
     }
 
@@ -492,13 +498,13 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
      * https://github.com/fcitx5-android/fcitx5-android/blob/fe3a618c8fd18842305d2f8ec2880fcc67ec1679/app/src/main/java/org/fcitx/fcitx5/android/input/FcitxInputMethodService.kt#L523-#L547
      */
     override fun onConfigurationChanged(newConfig: Configuration) {
-        postRimeJob { clearComposition() }
         val keyboardUiModeMask = ActivityInfo.CONFIG_KEYBOARD or
             ActivityInfo.CONFIG_KEYBOARD_HIDDEN or
             ActivityInfo.CONFIG_UI_MODE
         val diff = lastKnownConfig.diff(newConfig)
         Timber.d("onConfigurationChanged diff=$diff")
         if (diff and keyboardUiModeMask != diff) {
+            postRimeJob { clearComposition() }
             super.onConfigurationChanged(newConfig)
         }
         lastKnownConfig.setTo(newConfig)
@@ -703,8 +709,8 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     }
 
-    var isPasswordInput: Boolean = false
-        private set
+    val isPasswordInput: Boolean
+        get() = currentInputEditorInfo?.let { EditorCapabilities.fromEditorInfo(it).isPassword } == true
 
     override fun onStartInput(
         attribute: EditorInfo,
@@ -714,7 +720,6 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         Timber.d("onStartInput: restarting=$restarting")
         editorGeneration++
         val capabilities = EditorCapabilities.fromEditorInfo(attribute)
-        isPasswordInput = capabilities.isPassword
         val isNullType = capabilities.isNullInputType
         val pkgName = resolvePackageName(attribute)
         val privateMode = privateModeOf(capabilities)
@@ -755,7 +760,6 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         InputFeedbackManager.startInput()
         val pkgName = resolvePackageName(attribute)
         val capabilities = EditorCapabilities.fromEditorInfo(attribute)
-        isPasswordInput = capabilities.isPassword
         val privateMode = privateModeOf(capabilities)
         val request = InputContextRequest(pkgName, privateMode)
         postRimeJob {
@@ -797,12 +801,14 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
     override fun onWindowHidden() {
         super.onWindowHidden()
+        backKeyConsumed = false
         inputView?.onInputViewHidden()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
-        isPasswordInput = false
+        backKeyConsumed = false
+        pendingEditorInfo = null
         editorGeneration++
         decorLocationUpdated = false
         inputView?.onInputViewHidden()
@@ -974,7 +980,12 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BACK && inputView?.handleBackPressed() == true) {
+        if (keyCode == KeyEvent.KEYCODE_BACK &&
+            event.repeatCount == 0 &&
+            inputDeviceManager.useVirtualKeyboard &&
+            inputView?.visibility == View.VISIBLE &&
+            inputView?.handleBackPressed() == true
+        ) {
             backKeyConsumed = true
             return true
         }
@@ -1117,8 +1128,12 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                     val et = ic.getExtractedText(etr, 0)
                     if (et == null) {
                         Timber.d("hookKeyboard paste, et == null, try commitText")
-                        val clipboardText = clipboardManager.primaryClip?.getItemAt(0)?.coerceToText(this)
-                        if (ic.commitText(clipboardText, 1)) {
+                        val clipboardText =
+                            clipboardManager.primaryClip
+                                ?.takeIf { it.itemCount > 0 }
+                                ?.getItemAt(0)
+                                ?.coerceToText(this)
+                        if (!clipboardText.isNullOrEmpty() && ic.commitText(clipboardText, 1)) {
                             return true
                         }
                     } else if (ic.performContextMenuAction(android.R.id.paste)) {

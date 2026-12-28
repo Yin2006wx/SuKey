@@ -21,6 +21,7 @@ import org.kodein.di.DIAware
 import org.kodein.di.instance
 import splitties.dimensions.dp
 import splitties.views.horizontalPadding
+import splitties.views.verticalPadding
 
 class PreeditDelegate(override val di: DI) :
     DIAware,
@@ -58,6 +59,7 @@ class PreeditDelegate(override val di: DI) :
             setupPreeditView = {
                 setupPreeditBackground(this)
                 horizontalPadding = dp(theme.preedit.horizontalPadding)
+                verticalPadding = dp(3)
             },
             onMoveCursor = { pos -> rime.launchOnReady { it.moveCursorPos(pos) } },
         ).apply {
@@ -83,11 +85,23 @@ class PreeditDelegate(override val di: DI) :
         }
     }
 
+    fun dismissTouchWindow() {
+        touchEventReceiverWindow.dismiss()
+    }
+
     override fun onCompositionUpdate(data: CompositionProto) {
         ui.update(data)
         ui.root.visibility = if (ui.visible) View.VISIBLE else View.INVISIBLE
         if (data.length > 0) {
-            touchEventReceiverWindow.show()
+            if (ui.root.width > 0 && ui.root.height > 0) {
+                touchEventReceiverWindow.show()
+            } else {
+                ui.root.post {
+                    if (ui.visible && ui.root.isAttachedToWindow) {
+                        touchEventReceiverWindow.show()
+                    }
+                }
+            }
         } else {
             touchEventReceiverWindow.dismiss()
         }

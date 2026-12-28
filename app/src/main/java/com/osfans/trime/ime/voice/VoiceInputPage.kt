@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.Looper
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -26,6 +27,7 @@ import com.osfans.trime.daemon.RimeConnection
 import com.osfans.trime.daemon.launchOnReady
 import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.core.TrimeInputMethodService
+import com.osfans.trime.ime.feedback.InputFeedbackManager
 import com.osfans.trime.ime.page.InputBarSpec
 import com.osfans.trime.ime.page.InputNavigator
 import com.osfans.trime.ime.page.InputPage
@@ -61,7 +63,11 @@ class VoiceInputPage(di: DI) : InputPage(di) {
             VoiceInputController(
                 scope = service.lifecycleScope,
                 modelDirProvider = { modelManager.ensureModelReady() },
-                recognizerFactory = { VoskOfflineVoiceRecognizer() },
+                recognizerFactory = {
+                    VoskOfflineVoiceRecognizer(
+                        onModelLoadFailure = { modelManager.invalidateReadyMarker() },
+                    )
+                },
                 audioSourceFactory = { MicAudioSource(context.applicationContext) },
                 permissionChecker = { MicAudioSource.hasRecordPermission(context.applicationContext) },
                 onCommitText = { text -> commitRecognizedText(text) },
@@ -72,6 +78,7 @@ class VoiceInputPage(di: DI) : InputPage(di) {
     internal val controller: VoiceInputController get() = controllerLazy.value
 
     private var stateCollectJob: Job? = null
+    private var permissionCollectJob: Job? = null
     private var viewCreated = false
     private var lastVisualKey: Int = Int.MIN_VALUE
 
@@ -128,8 +135,10 @@ class VoiceInputPage(di: DI) : InputPage(di) {
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
+            setPadding(context.dp(6), 0, context.dp(6), 0)
             setOnClickListener {
-                controller.stopListening()
+                InputFeedbackManager.keyPressVibrate(it)
+                controller.stopListeningAsync()
                 if (!navigator.back()) {
                     navigator.resetTo(InputRoute.Keyboard)
                 }
@@ -143,8 +152,10 @@ class VoiceInputPage(di: DI) : InputPage(di) {
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
+            setPadding(context.dp(6), 0, context.dp(6), 0)
             setOnClickListener {
-                controller.clearTranscript()
+                InputFeedbackManager.keyPressVibrate(it)
+                controller.clearTranscriptAsync()
             }
         }
 
@@ -156,7 +167,7 @@ class VoiceInputPage(di: DI) : InputPage(di) {
 
     private val micLabel =
         TextView(context).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
             typeface = Typeface.DEFAULT_BOLD
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -166,16 +177,17 @@ class VoiceInputPage(di: DI) : InputPage(di) {
         LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(context.dp(14), context.dp(8), context.dp(14), context.dp(8))
+            setPadding(context.dp(8), context.dp(6), context.dp(10), context.dp(6))
             addView(
                 micIcon,
-                LinearLayout.LayoutParams(context.dp(20), context.dp(20)).apply {
-                    marginEnd = context.dp(6)
+                LinearLayout.LayoutParams(context.dp(18), context.dp(18)).apply {
+                    marginEnd = context.dp(4)
                 },
             )
             addView(micLabel, LinearLayout.LayoutParams(wrapContent, wrapContent))
             setOnClickListener {
-                controller.toggleListening()
+                InputFeedbackManager.keyPressVibrate(it)
+                controller.toggleListeningAsync()
             }
         }
 
@@ -186,10 +198,13 @@ class VoiceInputPage(di: DI) : InputPage(di) {
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
+            setPadding(context.dp(6), 0, context.dp(6), 0)
             setOnClickListener {
-                val committed = controller.commitTranscript()
-                if (committed.isNotEmpty()) {
-                    navigator.resetTo(InputRoute.Keyboard)
+                InputFeedbackManager.keyPressVibrate(it)
+                controller.commitTranscriptAsync { committed ->
+                    if (committed.isNotEmpty()) {
+                        navigator.resetTo(InputRoute.Keyboard)
+                    }
                 }
             }
         }
@@ -228,19 +243,19 @@ class VoiceInputPage(di: DI) : InputPage(di) {
                     gravity = Gravity.CENTER_VERTICAL
                     addView(
                         backButton,
-                        LinearLayout.LayoutParams(0, buttonHeight, 1f).apply {
+                        LinearLayout.LayoutParams(0, buttonHeight, 0.95f).apply {
                             marginEnd = gap
                         },
                     )
                     addView(
                         clearButton,
-                        LinearLayout.LayoutParams(0, buttonHeight, 0.9f).apply {
+                        LinearLayout.LayoutParams(0, buttonHeight, 0.85f).apply {
                             marginEnd = gap
                         },
                     )
                     addView(
                         micButton,
-                        LinearLayout.LayoutParams(0, buttonHeight, 1.4f).apply {
+                        LinearLayout.LayoutParams(0, buttonHeight, 1.5f).apply {
                             marginEnd = gap
                         },
                     )
@@ -272,34 +287,38 @@ class VoiceInputPage(di: DI) : InputPage(di) {
                     renderState(state)
                 }
             }
+        permissionCollectJob?.cancel()
+        permissionCollectJob =
+            service.lifecycleScope.launch {
+                VoicePermissionActivity.permissionResults.collect { granted ->
+                    if (granted) {
+                        controller.startListening()
+                    }
+                }
+            }
         val current = controller.state.value
         if (current is VoiceInputState.Idle || current is VoiceInputState.Error) {
-            if (MicAudioSource.hasRecordPermission(context.applicationContext)) {
-                controller.startListening()
-            } else {
-                renderState(
-                    VoiceInputState.Error(
-                        error = VoiceError.PERMISSION_DENIED,
-                        committedText = current.committedText,
-                    ),
-                )
-            }
+            controller.startListening()
         }
     }
 
     override fun onHidden() {
         stateCollectJob?.cancel()
         stateCollectJob = null
+        permissionCollectJob?.cancel()
+        permissionCollectJob = null
         if (controllerLazy.isInitialized()) {
-            controller.stopListening()
+            controller.stopListeningAsync()
         }
     }
 
     override fun onDispose() {
         stateCollectJob?.cancel()
         stateCollectJob = null
+        permissionCollectJob?.cancel()
+        permissionCollectJob = null
         if (controllerLazy.isInitialized()) {
-            controller.release()
+            controller.releaseAsync()
         }
     }
 
@@ -311,10 +330,19 @@ class VoiceInputPage(di: DI) : InputPage(di) {
 
     private fun commitRecognizedText(text: String) {
         if (text.isEmpty()) return
-        rime.launchOnReady { api ->
-            api.clearComposition()
+        val commit = {
+            rime.launchOnReady { api ->
+                api.clearComposition()
+            }
+            service.commitText(text)
         }
-        service.commitText(text)
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            commit()
+        } else {
+            service.lifecycleScope.launch(Dispatchers.Main.immediate) {
+                commit()
+            }
+        }
     }
 
     private fun renderState(state: VoiceInputState) {
@@ -393,6 +421,10 @@ class VoiceInputPage(di: DI) : InputPage(di) {
         val offBorder = safeColor("off_key_border_color", borderColor)
         val accentBg = safeColor("hilited_candidate_back_color", colors.hilitedTextColor)
         val accentText = safeColor("hilited_candidate_text_color", Color.WHITE)
+        val hilitedText = safeColor("hilited_text_color", accentBg)
+        val isDarkCanvas = ColorUtils.calculateLuminance(canvasBg) < 0.5
+        val stopRed = Color.parseColor(if (isDarkCanvas) "#EF4444" else "#DC2626")
+        val errorTextColor = Color.parseColor(if (isDarkCanvas) "#F87171" else "#DC2626")
         val pressedOverlay = ColorUtils.setAlphaComponent(accentText, 48)
 
         rootView.setBackgroundColor(canvasBg)
@@ -414,8 +446,8 @@ class VoiceInputPage(di: DI) : InputPage(di) {
 
         val dotColor =
             when {
-                isListening -> accentBg
-                isError -> Color.parseColor("#DC2626")
+                isListening -> stopRed
+                isError -> errorTextColor
                 else -> secondaryText
             }
         statusDot.background =
@@ -423,7 +455,13 @@ class VoiceInputPage(di: DI) : InputPage(di) {
                 shape = GradientDrawable.OVAL
                 setColor(dotColor)
             }
-        statusText.setTextColor(if (isListening) accentBg else secondaryText)
+        statusText.setTextColor(
+            when {
+                isListening -> hilitedText
+                isError -> errorTextColor
+                else -> secondaryText
+            },
+        )
 
         grantPermissionButton.apply {
             setTextColor(accentText)
@@ -440,8 +478,8 @@ class VoiceInputPage(di: DI) : InputPage(di) {
             background = pillDrawable(offBg, offBorder, radiusDp = 10f, rippleColor = secondaryRipple)
         }
 
-        val micBg = if (isListening) accentBg else safeColor("on_key_back_color", accentBg)
-        val micFg = if (isListening) accentText else safeColor("on_key_text_color", accentText)
+        val micBg = if (isListening) stopRed else safeColor("on_key_back_color", accentBg)
+        val micFg = if (isListening) Color.WHITE else safeColor("on_key_text_color", accentText)
         micButton.background = pillDrawable(micBg, micBg, radiusDp = 21f, rippleColor = pressedOverlay)
         micLabel.setTextColor(micFg)
         micIcon.imageTintList = ColorStateList.valueOf(micFg)
@@ -472,8 +510,12 @@ class VoiceInputPage(di: DI) : InputPage(di) {
     private fun applyLocalizedLabels() {
         val strings = localizedStrings()
         backButton.text = strings.backToKeyboard
+        backButton.contentDescription = strings.backToKeyboard
         clearButton.text = strings.clear
+        clearButton.contentDescription = strings.clear
         commitButton.text = strings.commit
+        commitButton.contentDescription = strings.commit
+        micButton.contentDescription = strings.start
     }
 
     private fun localizedStrings(): VoiceStrings {

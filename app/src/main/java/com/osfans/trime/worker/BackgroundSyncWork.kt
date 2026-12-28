@@ -15,6 +15,8 @@ import androidx.work.WorkerParameters
 import com.osfans.trime.core.data.UserDataManager
 import com.osfans.trime.daemon.RimeDaemon
 import com.osfans.trime.data.prefs.AppPrefs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeout
 import timber.log.Timber
 import java.util.concurrent.TimeUnit
 
@@ -26,6 +28,8 @@ class BackgroundSyncWork(
         try {
             Timber.i("Starting background sync ...")
             return doBackgroundSync()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.e(e, "Background sync job failed.")
             return Result.retry()
@@ -42,7 +46,7 @@ class BackgroundSyncWork(
         }
         val rime = RimeDaemon.connect(javaClass.name)
         try {
-            lastSyncStatus = rime.runOnReady { syncUserData() }
+            lastSyncStatus = withTimeout(SYNC_TIMEOUT_MS) { rime.runOnReady { syncUserData() } }
             lastSyncTime = System.currentTimeMillis()
             return if (lastSyncStatus) Result.success() else Result.retry()
         } finally {
@@ -52,6 +56,7 @@ class BackgroundSyncWork(
 
     companion object {
         private const val PERIODIC_BACKGROUND_SYNC_KEY = "periodic_background_sync"
+        private const val SYNC_TIMEOUT_MS = 120_000L
 
         private val prefs = AppPrefs.defaultInstance().profile
         private val enable by prefs.periodicBackgroundSync

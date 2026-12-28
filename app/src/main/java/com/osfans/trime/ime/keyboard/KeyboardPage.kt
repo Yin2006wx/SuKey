@@ -52,13 +52,13 @@ class KeyboardPage(di: DI) :
 
     private val cursorCapsMode: Int
         get() =
-            service.currentInputEditorInfo.run {
+            service.currentInputEditorInfo?.run {
                 if (inputType != InputType.TYPE_NULL) {
                     service.currentInputConnection?.getCursorCapsMode(inputType) ?: 0
                 } else {
                     0
                 }
-            }
+            } ?: 0
 
     private val _currentKeyboardHeight =
         MutableSharedFlow<Int>(
@@ -122,6 +122,7 @@ class KeyboardPage(di: DI) :
     private var currentKeyboardBaseId = ""
     private var lastKeyboardId = ""
     private var lastLockKeyboardId = ""
+    private var keyboardBeforeForce: String? = null
 
     /**
      * Built keyboards are expensive: one [Keyboard] with all its keys plus one [KeyboardView]
@@ -232,6 +233,7 @@ class KeyboardPage(di: DI) :
         target: String,
         baseId: String = target,
         resetInputState: Boolean = true,
+        updateLock: Boolean = true,
     ) {
         currentKeyboardId = target
         currentKeyboardBaseId = baseId
@@ -260,7 +262,7 @@ class KeyboardPage(di: DI) :
 
         keyboard.also {
             _currentKeyboardHeight.tryEmit(it.keyboardHeight)
-            if (it.isLock) lastLockKeyboardId = baseId
+            if (updateLock && it.isLock) lastLockKeyboardId = baseId
             dispatchCapsState(it::setShifted)
 
             // Only a real keyboard switch may reset ASCII mode. Rebuilding the
@@ -406,14 +408,19 @@ class KeyboardPage(di: DI) :
         cachedKeyboards[currentKeyboardId] = current
     }
 
-    fun switchKeyboard(to: String) {
+    fun switchKeyboard(to: String, updateLock: Boolean = true) {
         val baseId = resolveBaseKeyboard(to)
         val target = resolveKeyboardId(baseId)
-        if (target == currentKeyboardId && baseId == currentKeyboardBaseId) return
+        if (target == currentKeyboardId && baseId == currentKeyboardBaseId) {
+            dispatchCapsState { on, shifted ->
+                activeKeyboard?.setShifted(on, shifted)?.let { if (it) currentKeyboardView?.invalidateAllKeys() }
+            }
+            return
+        }
         ContextCompat.getMainExecutor(service).execute {
             if (target == currentKeyboardId && baseId == currentKeyboardBaseId) return@execute
             detachCurrentView()
-            attachKeyboard(target, baseId)
+            attachKeyboard(target, baseId, updateLock = updateLock)
         }
         Timber.d("Switched to keyboard: $target")
     }
@@ -507,10 +514,16 @@ class KeyboardPage(di: DI) :
                     }
                 }
             }
-        switchKeyboard(targetKeyboard)
-        if (targetKeyboard == ".ascii" || targetKeyboard == "number") {
+        val isForcedKeyboard = targetKeyboard == ".ascii" || targetKeyboard == "number"
+        if (isForcedKeyboard) {
+            if (keyboardBeforeForce == null) {
+                keyboardBeforeForce = currentKeyboardBaseId.ifEmpty { null }
+            }
+            switchKeyboard(targetKeyboard, updateLock = false)
             service.postRimeJob { forceAsciiMode() }
         } else {
+            val restoreTarget = keyboardBeforeForce?.also { keyboardBeforeForce = null } ?: targetKeyboard
+            switchKeyboard(restoreTarget)
             val resetMode =
                 activeKeyboard
                     ?.takeIf { theme.style.resetAsciiModeOnFocusChange }
@@ -597,6 +610,12 @@ class KeyboardPage(di: DI) :
             option == "ascii_mode" && !value.value -> {
                 // 回到中文时，释放 Shift 锁定
                 activeKeyboard?.resetShift()
+            }
+
+            option == "ascii_mode" && value.value -> {
+                dispatchCapsState { on, shifted ->
+                    activeKeyboard?.setShifted(on, shifted)
+                }
             }
         }
         currentKeyboardView?.invalidateAllKeys()

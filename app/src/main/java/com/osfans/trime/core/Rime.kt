@@ -47,7 +47,7 @@ class Rime :
         get() = lifecycle.currentState == RimeLifecycle.State.READY
 
     @Volatile
-    override var schemaCached = RimeSchema(".default")
+    override var schemaCached = RimeSchema.Empty
         private set
 
     @Volatile
@@ -136,6 +136,7 @@ class Rime :
         }
 
     private var asciiSwitchTipsJob: Job? = null
+    private var suppressAsciiTips = false
     private var isNullInputType = true
     private var lastAsciiTipsText = ""
     private var pagingMode = false
@@ -187,28 +188,40 @@ class Rime :
         registerRimeMessageHandler(deployHandler)
         var engineRunning = false
         try {
-            withRimeContext {
-                exitRimeAndDropSessions()
-                startRime(true)
-                engineRunning = true
-            }
-            val success =
-                withContext(Dispatchers.IO) {
-                    withTimeout(5.minutes) {
-                        deployFinished.await()
-                    }
+            val maintenanceStarted =
+                withRimeContext {
+                    exitRimeAndDropSessions()
+                    val started = startRime(true)
+                    engineRunning = true
+                    started
                 }
-            check(success) { "Rime deploy failed" }
+            if (maintenanceStarted) {
+                val success =
+                    withContext(Dispatchers.IO) {
+                        withTimeout(5.minutes) {
+                            deployFinished.await()
+                        }
+                    }
+                check(success) { "Rime deploy failed" }
+            }
         } finally {
-            if (engineRunning) withRimeContext { restoreRequestedSession() }
+            if (engineRunning) {
+                withRimeContext {
+                    joinRimeMaintenanceThread()
+                    restoreRequestedSession()
+                }
+            }
             unregisterRimeMessageHandler(deployHandler)
         }
     }
 
-    override suspend fun updateConfig() = withRimeContext {
-        exitRimeAndDropSessions()
-        startRime(false)
-        restoreRequestedSession()
+    override suspend fun updateConfig() = lock.withLock {
+        withRimeContext {
+            exitRimeAndDropSessions()
+            startRime(false)
+            joinRimeMaintenanceThread()
+            restoreRequestedSession()
+        }
     }
 
     override suspend fun syncUserData(): Boolean = lock.withLock {
@@ -237,7 +250,10 @@ class Rime :
                 }
             } finally {
                 unregisterRimeMessageHandler(syncHandler)
-                withRimeContext { restoreRequestedSession() }
+                withRimeContext {
+                    joinRimeMaintenanceThread()
+                    restoreRequestedSession()
+                }
             }
         // Mirror the local user data dir back to the external tree, so the
         // userdb dumps written by the maintenance above are pushed out.
@@ -325,7 +341,7 @@ class Rime :
         }
     }
 
-    override suspend fun currentSchema(): RimeSchema = withInputSession(RimeSchema(".default")) {
+    override suspend fun currentSchema(): RimeSchema = withInputSession(RimeSchema.Empty) {
         RimeSchema(getCurrentRimeSchema())
     }
 
@@ -347,7 +363,7 @@ class Rime :
         value: Boolean,
     ): Unit = withInputSession(Unit) {
         setRimeOption(option, value)
-        runtimeOptionCache[option] = value
+        runtimeOptionCache[option] = getRimeOption(option)
     }
 
     override suspend fun getRuntimeOption(option: String): Boolean = withInputSession(false) {
@@ -378,7 +394,12 @@ class Rime :
     override suspend fun forceAsciiMode() = withInputSession(Unit) {
         if (asciiBeforeForce == null) asciiBeforeForce = getRimeOption(ASCII_MODE)
         if (!getRimeOption(ASCII_MODE)) {
-            setRimeOption(ASCII_MODE, true)
+            suppressAsciiTips = true
+            try {
+                setRimeOption(ASCII_MODE, true)
+            } finally {
+                suppressAsciiTips = false
+            }
             val status = getRimeStatus()
             statusCached = status
             updateSchemaCached(status)
@@ -432,14 +453,20 @@ class Rime :
             return false
         }
         activeSession = ActiveSession(target)
+        paging = false
         runtimeOptionCache.clear()
         if (result == SESSION_CREATED && target != null) {
             // A new session starts from what librime restored (user.yaml), so
             // the app's static overrides are all that is left to apply.
             setRimeProperty("client_app", target)
-            appOptionsOf(target).forEach { (name, value) ->
-                setRimeOption(name, value)
-                runtimeOptionCache[name] = value
+            suppressAsciiTips = true
+            try {
+                appOptionsOf(target).forEach { (name, value) ->
+                    setRimeOption(name, value)
+                    runtimeOptionCache[name] = getRimeOption(name)
+                }
+            } finally {
+                suppressAsciiTips = false
             }
         }
         applyPrivateMode()
@@ -477,7 +504,12 @@ class Rime :
         val restore = asciiBeforeForce ?: return false
         asciiBeforeForce = null
         if (getRimeOption(ASCII_MODE) != restore) {
-            setRimeOption(ASCII_MODE, restore)
+            suppressAsciiTips = true
+            try {
+                setRimeOption(ASCII_MODE, restore)
+            } finally {
+                suppressAsciiTips = false
+            }
             val status = getRimeStatus()
             statusCached = status
             updateSchemaCached(status)
@@ -505,6 +537,8 @@ class Rime :
 
     private fun onSessionsDropped() {
         activeSession = null
+        paging = false
+        hasMenu = false
         runtimeOptionCache.clear()
         // The sessions are gone, so there is nothing left to restore into; the
         // deployed configuration may have changed with them.
@@ -522,7 +556,7 @@ class Rime :
         return activateSessionInternal(requestedContext)
     }
 
-    private fun startRime(fullCheck: Boolean) {
+    private fun startRime(fullCheck: Boolean): Boolean {
         DataManager.sync()
         UserDataManager.ensureDefaultCustomConfig()
         val sharedDataDir = DataManager.sharedDataDir.absolutePath
@@ -535,7 +569,7 @@ class Rime :
             fullCheck: $fullCheck
             """.trimIndent(),
         )
-        startupRime(
+        return startupRime(
             sharedDataDir,
             userDataDir,
             BuildConfig.BUILD_VERSION_NAME,
@@ -544,6 +578,7 @@ class Rime :
     }
 
     private fun processKeyInner(value: Int, modifiers: Int, isVirtual: Boolean): Boolean {
+        asciiSwitchTipsJob?.cancel()
         lastAsciiTipsText = asciiTipsText(statusCached)
         val handled = processRimeKey(value, modifiers)
         emitResponse()
@@ -572,7 +607,10 @@ class Rime :
 
     private fun emitResponse(commit: CommitProto? = null) {
         val response = getRimeResponse(pagingMode)
-        dispatchRimeMessage(RimeMessage.CommitTextMessage(commit ?: response.commit))
+        val effectiveCommit = commit ?: response.commit
+        if (!effectiveCommit.text.isNullOrEmpty()) {
+            dispatchRimeMessage(RimeMessage.CommitTextMessage(effectiveCommit))
+        }
         handlePreedit(response.composition)
         if (response.composition.length <= 0 && lastAsciiTipsText != asciiTipsText(response.status)) {
             showAsciiSwitchTips(response.status)
@@ -607,10 +645,12 @@ class Rime :
     private fun handleRimeMessage(it: RimeMessage<*>) {
         when (it) {
             is RimeMessage.SchemaMessage -> {
-                runtimeOptionCache.clear()
                 val status = getRimeStatus()
                 statusCached = status
-                schemaCached = RimeSchema(it.data.id)
+                if (schemaCached.schemaId != it.data.id) {
+                    runtimeOptionCache.clear()
+                    schemaCached = RimeSchema(it.data.id)
+                }
                 lastAsciiTipsText = asciiTipsText(status)
             }
 
@@ -620,7 +660,7 @@ class Rime :
                 val status = getRimeStatus()
                 statusCached = status
                 updateSchemaCached(status)
-                if (it.data.option == ASCII_MODE) {
+                if (it.data.option == ASCII_MODE && !suppressAsciiTips) {
                     showAsciiSwitchTips(status)
                     lastAsciiTipsText = asciiTipsText(status)
                 }
@@ -644,6 +684,7 @@ class Rime :
             }
 
             is RimeMessage.BulkCandidatesMessage -> {
+                paging = false
                 hasMenu = it.data.candidates.isNotEmpty()
             }
 
@@ -684,10 +725,17 @@ class Rime :
         asciiSwitchTipsJob?.cancel()
         asciiSwitchTipsJob = lifecycleScope.launch {
             delay(1000L)
-            // composition must be read on the rime thread, never on Default
-            val composition = runCatching { withRimeContext { getRimeContext().composition } }
-                .getOrNull() ?: return@launch
-            dispatchRimeMessage(RimeMessage.CompositionMessage(composition))
+            // composition must be read on the rime thread, never on Default;
+            // bail out if sessions were dropped so we don't spawn an orphan session.
+            runCatching {
+                withRimeContext {
+                    if (activeSession == null) return@withRimeContext
+                    val composition = getRimeContext().composition
+                    if (composition.length <= 0) {
+                        handlePreedit(composition)
+                    }
+                }
+            }
         }
     }
 
@@ -715,8 +763,9 @@ class Rime :
     }
 
     fun finalize() {
-        if (lifecycle.currentState != RimeLifecycle.State.READY) {
-            Timber.w("Skip stopping rime: not at ready state!")
+        val state = lifecycle.currentState
+        if (state != RimeLifecycle.State.READY && state != RimeLifecycle.State.STARTING) {
+            Timber.w("Skip stopping rime: not at ready/starting state ($state)!")
             return
         }
         lifecycleRegistry.emitEvent(RimeLifecycle.Event.ON_STOP)
@@ -741,7 +790,7 @@ class Rime :
 
         private val messageFlow_ =
             MutableSharedFlow<RimeMessage<*>>(
-                extraBufferCapacity = 15,
+                extraBufferCapacity = 256,
                 onBufferOverflow = BufferOverflow.DROP_OLDEST,
             )
 
@@ -758,7 +807,10 @@ class Rime :
             userDir: String,
             versionName: String,
             fullCheck: Boolean,
-        )
+        ): Boolean
+
+        @JvmStatic
+        external fun joinRimeMaintenanceThread()
 
         @JvmStatic
         external fun exitRime()

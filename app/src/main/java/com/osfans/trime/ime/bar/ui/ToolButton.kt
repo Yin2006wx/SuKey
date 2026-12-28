@@ -24,6 +24,7 @@ import com.osfans.trime.data.theme.model.ToolBar
 import com.osfans.trime.ime.core.AutoScaleTextView
 import com.osfans.trime.ime.keyboard.GestureFrame
 import com.osfans.trime.ime.keyboard.KeyboardPage
+import com.osfans.trime.util.roundedRippleDrawable
 import com.osfans.trime.util.styledFloat
 import splitties.dimensions.dp
 import splitties.views.dsl.core.add
@@ -77,7 +78,7 @@ class ToolButton(context: Context, private val scope: ThemeScope) : GestureFrame
         scope: ThemeScope,
     ) : this(context, scope) {
         applyIconTint()
-        image.padding = dp(8)
+        image.padding = dp(7)
         setIcon(icon)
     }
 
@@ -115,10 +116,11 @@ class ToolButton(context: Context, private val scope: ThemeScope) : GestureFrame
         applyConfigColors(config)
     }
 
-    /** Applies the tint of icon-only buttons; re-run on scheme switches. */
+    /** Applies the tint and ripple of icon-only buttons; re-run on scheme switches. */
     private fun applyIconTint() {
         image.imageTintList =
             ColorStateList.valueOf(scope.colors.candidateTextColor)
+        background = roundedRippleDrawable(scope.colors.hilitedCandidateBackColor, dp(20f))
     }
 
     /** Applies scheme-dependent colors; re-run on scheme switches. */

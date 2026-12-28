@@ -165,21 +165,26 @@ class LiquidLayout(
                     LiquidKeyboard.KeyBar.Position.TOP,
                     LiquidKeyboard.KeyBar.Position.BOTTOM,
                     -> {
+                        val edgePad = dp(marginX).toInt()
+                        setPadding(edgePad, dp(2), edgePad, dp(4))
+                        val barHeight = fixedKeyKeyboard.keyboardHeight
                         btns.forEachIndexed { i, btn ->
                             add(
                                 btn,
-                                lParams(matchConstraints, matchConstraints) {
+                                lParams(matchConstraints, barHeight) {
                                     horizontalWeight = 1f
+                                    topOfParent()
+                                    bottomOfParent()
                                     if (i == 0) {
                                         startOfParent()
                                     } else {
-                                        leftMargin = dp(marginX).toInt()
+                                        leftMargin = edgePad
                                         after(btns[i - 1])
                                     }
                                     if (i == btns.size - 1) {
                                         endOfParent()
                                     } else {
-                                        rightMargin = dp(marginX).toInt()
+                                        rightMargin = edgePad
                                         before(btns[i + 1])
                                     }
                                 },

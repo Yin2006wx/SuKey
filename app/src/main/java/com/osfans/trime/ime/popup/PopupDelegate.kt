@@ -117,11 +117,11 @@ class PopupDelegate(override val di: DI) : DIAware {
 
     private fun showPopup(viewId: Int, content: String, bounds: Rect) {
         showingEntryUi[viewId]?.apply {
-            dismissJobs[viewId]?.also {
-                dismissJobs.remove(viewId)?.cancel()
-            }
+            dismissJobs.remove(viewId)?.cancel()
             lastShowTime = System.currentTimeMillis()
             setText(content)
+            placePopup(this, bounds)
+            requestInsetsAfterLayout(this.root)
             return
         }
         val popup = (
@@ -250,15 +250,16 @@ class PopupDelegate(override val di: DI) : DIAware {
 
     private fun dismissPopup(viewId: Int) {
         dismissPopupContainer(viewId)
-        showingEntryUi[viewId]?.also {
-            val timeLeft = it.lastShowTime + hideThreshold - System.currentTimeMillis()
+        showingEntryUi[viewId]?.also { popup ->
+            dismissJobs.remove(viewId)?.cancel()
+            val timeLeft = popup.lastShowTime + hideThreshold - System.currentTimeMillis()
             if (timeLeft <= 0L) {
-                dismissPopupEntry(viewId, it)
+                dismissPopupEntry(viewId, popup)
             } else {
                 dismissJobs[viewId] = service.lifecycleScope.launch {
                     delay(timeLeft)
-                    dismissPopupEntry(viewId, it)
                     dismissJobs.remove(viewId)
+                    dismissPopupEntry(viewId, popup)
                 }
             }
         }
@@ -274,6 +275,7 @@ class PopupDelegate(override val di: DI) : DIAware {
     }
 
     private fun dismissPopupEntry(viewId: Int, popup: PopupEntryUi) {
+        if (showingEntryUi[viewId] !== popup) return
         showingEntryUi.remove(viewId)
         clearInsetsAfterLayout(popup.root)
         root.removeView(popup.root)

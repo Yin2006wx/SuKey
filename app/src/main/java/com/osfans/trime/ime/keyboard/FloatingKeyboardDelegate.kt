@@ -717,9 +717,17 @@ class FloatingKeyboardDelegate(override val di: DI) : DIAware {
         floatingDragHandle.visibility = View.GONE
         floatingDragHandle.translationY = 0f
         floatingResizeHandle.translationY = 0f
-        hideHeightLimitHint()
+        cancelFloatingResize()
         heightLimitHint.translationY = 0f
         updatePreeditTranslation()
+    }
+
+    private fun cancelFloatingResize() {
+        resizeChanged = false
+        resizeLastWidth = 0
+        hideHeightLimitHint()
+        host?.parent?.requestDisallowInterceptTouchEvent(false)
+        keyboardPage.setLayoutRefreshSuspended(false)
     }
 
     /** A collapsed card is a strip with the handle and the input bar only. */
@@ -735,7 +743,7 @@ class FloatingKeyboardDelegate(override val di: DI) : DIAware {
             context.getString(
                 if (collapsed) R.string.floating_keyboard_expand else R.string.floating_keyboard_collapse,
             )
-        if (!floatingActive || collapsed) hideHeightLimitHint()
+        if (!floatingActive || collapsed) cancelFloatingResize()
     }
 
     private fun toggleFloatingCollapsed() {
@@ -963,6 +971,18 @@ class FloatingKeyboardDelegate(override val di: DI) : DIAware {
     private fun handleFloatingResize(event: MotionEvent): Boolean {
         val host = host ?: return false
         val keyboardView = keyboardView ?: return false
+        if (event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            if (!floatingActive || floatingCollapsed) {
+                cancelFloatingResize()
+                return false
+            }
+            host.parent?.requestDisallowInterceptTouchEvent(false)
+            hideHeightLimitHint()
+            resizeLastWidth = 0
+            applyFloatingGeometry(rebuildKeyboard = false)
+            finishFloatingResize()
+            return true
+        }
         if (!floatingActive || floatingCollapsed) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {

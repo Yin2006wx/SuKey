@@ -23,6 +23,7 @@ object CrashReport {
 
     /** Stable id so a newer crash report replaces the previous notification. */
     const val NOTIFICATION_ID = 2337
+    private const val MAX_INTENT_TRACE_CHARS = 32_768
 
     @SuppressLint("LogNotTimber")
     fun deliver(
@@ -47,7 +48,10 @@ object CrashReport {
         pid: Int?,
     ): Intent = Intent(context, CrashReportActivity::class.java).apply {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-        putExtra(EXTRA_STACK_TRACE, truncate(stackTrace))
+        // Keep Binder Intent payloads well below TransactionTooLargeException limits;
+        // full stack traces remain persisted in pendingFile().
+        val intentTrace = truncate(stackTrace).take(MAX_INTENT_TRACE_CHARS)
+        putExtra(EXTRA_STACK_TRACE, intentTrace)
         pid?.takeIf { it > 0 }?.let { putExtra(EXTRA_PID, it) }
     }
 
@@ -142,11 +146,12 @@ object CrashReport {
         context: Context,
         unlocked: Boolean,
     ): File {
+        val appCtx = context.applicationContext ?: context
         val base =
             if (unlocked) {
-                context.noBackupFilesDir
+                appCtx.noBackupFilesDir
             } else {
-                context.createDeviceProtectedStorageContext().noBackupFilesDir
+                appCtx.createDeviceProtectedStorageContext().noBackupFilesDir
             }
         return File(base, "crash/pending.txt").apply { parentFile?.mkdirs() }
     }

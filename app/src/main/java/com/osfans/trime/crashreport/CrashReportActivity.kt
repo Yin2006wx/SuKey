@@ -26,6 +26,7 @@ import com.osfans.trime.databinding.ActivityCrashReportBinding
 import com.osfans.trime.ui.main.MainActivity
 import com.osfans.trime.util.DeviceInfo
 import com.osfans.trime.util.Logcat
+import com.osfans.trime.util.isNightMode
 import com.osfans.trime.util.toast
 import splitties.systemservices.clipboardManager
 
@@ -52,9 +53,11 @@ class CrashReportActivity : AppCompatActivity() {
             }
             windowInsets
         }
-        WindowCompat
-            .getInsetsController(window, window.decorView)
-            .isAppearanceLightStatusBars = false
+        val isNightMode = resources.configuration.isNightMode()
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !isNightMode
+            isAppearanceLightNavigationBars = !isNightMode
+        }
         setContentView(binding.root)
         CrashNotification.cancel(this)
 
@@ -107,11 +110,17 @@ class CrashReportActivity : AppCompatActivity() {
 
     private fun bindReport(intent: Intent) {
         val pending = CrashReport.loadPending(this)
-        val trace = intent.getStringExtra(CrashReport.EXTRA_STACK_TRACE) ?: pending?.stackTrace
+        val intentTrace = intent.getStringExtra(CrashReport.EXTRA_STACK_TRACE)
+        val trace =
+            if (pending != null && pending.stackTrace.length >= (intentTrace?.length ?: 0)) {
+                pending.stackTrace
+            } else {
+                intentTrace ?: pending?.stackTrace
+            }
         stackTrace = CrashReport.truncate(trace)
         val crashedPid =
             intent.getIntExtra(CrashReport.EXTRA_PID, -1).takeIf { it > 0 }
-                ?: pending?.pid
+                ?: pending?.pid?.takeIf { it > 0 }
                 ?: TrimeApplication.getLastPid()?.takeIf { it > 0 }
         deviceInfo = DeviceInfo.get(this)
         binding.crashStackTraceView.text = stackTrace
@@ -131,6 +140,7 @@ class CrashReportActivity : AppCompatActivity() {
     private fun navigateToMain() {
         if (!UserManagerCompat.isUserUnlocked(this)) {
             toast(R.string.crash_report_unlock_required)
+            finish()
             return
         }
         try {

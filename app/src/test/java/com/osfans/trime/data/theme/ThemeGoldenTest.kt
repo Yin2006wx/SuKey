@@ -106,7 +106,8 @@ class ThemeGoldenTest :
             When("the whole file is decoded") {
                 Then("color schemes and preset keys are decoded") {
                     theme.presetColorSchemes.size shouldBe 37
-                    theme.presetKeys.size shouldBe 106
+                    // 104 after removing legacy TrimeApp/TrimeCmp cross-package launch presets
+                    theme.presetKeys.size shouldBe 104
                     val brightnessDown = theme.presetKeys.getValue("BRIGHTNESS_DOWN")
                     brightnessDown.label shouldBe "亮度-"
                     brightnessDown.send shouldBe "BRIGHTNESS_DOWN"

@@ -9,8 +9,8 @@ import android.content.Context
 import android.content.res.TypedArray
 import android.util.AttributeSet
 import android.widget.SeekBar
-import androidx.appcompat.app.AlertDialog
 import androidx.preference.DialogPreference
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.osfans.trime.R
 import splitties.dimensions.dp
 import splitties.resources.resolveThemeAttribute
@@ -158,8 +158,7 @@ class DialogSeekBarPreference : DialogPreference {
                 },
             )
         }
-        AlertDialog
-            .Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(this@DialogSeekBarPreference.title)
             .setView(dialogView)
             .setPositiveButton(android.R.string.ok) { _, _ ->

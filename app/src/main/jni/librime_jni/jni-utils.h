@@ -16,7 +16,8 @@
 // sequences with U+FFFD so ART CheckJNI never aborts on non-Modified UTF-8.
 static inline jstring utf8ToJString(JNIEnv* env, const char* data, size_t len) {
   if (!data || len == 0) {
-    return env->NewString(nullptr, 0);
+    static const jchar emptyChar = 0;
+    return env->NewString(&emptyChar, 0);
   }
   std::u16string u16;
   u16.reserve(len);
@@ -73,6 +74,94 @@ static inline jstring utf8ToJString(JNIEnv* env, const char* data, size_t len) {
                         static_cast<jsize>(u16.size()));
 }
 
+// Decodes UTF-8 to UTF-16 while computing exact UTF-16 code-unit offsets for
+// byte indices so Kotlin/Android spans and cursor positions never split surrogates.
+static inline jstring utf8ToJStringWithUtf16Offsets(
+    JNIEnv* env, const char* data, size_t len, size_t caretByte,
+    size_t selStartByte, size_t selEndByte, jint& outLen, jint& outCaret,
+    jint& outSelStart, jint& outSelEnd) {
+  outLen = 0;
+  outCaret = 0;
+  outSelStart = 0;
+  outSelEnd = 0;
+  if (!data || len == 0) {
+    static const jchar emptyChar = 0;
+    return env->NewString(&emptyChar, 0);
+  }
+  std::u16string u16;
+  u16.reserve(len);
+  bool caretSet = false;
+  bool selStartSet = false;
+  bool selEndSet = false;
+  size_t i = 0;
+  while (i < len) {
+    if (!caretSet && i >= caretByte) {
+      outCaret = static_cast<jint>(u16.size());
+      caretSet = true;
+    }
+    if (!selStartSet && i >= selStartByte) {
+      outSelStart = static_cast<jint>(u16.size());
+      selStartSet = true;
+    }
+    if (!selEndSet && i >= selEndByte) {
+      outSelEnd = static_cast<jint>(u16.size());
+      selEndSet = true;
+    }
+    uint8_t c = static_cast<uint8_t>(data[i]);
+    uint32_t cp = 0xFFFD;
+    if (c < 0x80) {
+      cp = c;
+      i += 1;
+    } else if ((c & 0xE0) == 0xC0 && i + 1 < len) {
+      uint8_t c1 = static_cast<uint8_t>(data[i + 1]);
+      if ((c1 & 0xC0) == 0x80) {
+        uint32_t v = ((c & 0x1F) << 6) | (c1 & 0x3F);
+        if (v >= 0x80) cp = v;
+        i += 2;
+      } else {
+        i += 1;
+      }
+    } else if ((c & 0xF0) == 0xE0 && i + 2 < len) {
+      uint8_t c1 = static_cast<uint8_t>(data[i + 1]);
+      uint8_t c2 = static_cast<uint8_t>(data[i + 2]);
+      if ((c1 & 0xC0) == 0x80 && (c2 & 0xC0) == 0x80) {
+        uint32_t v = ((c & 0x0F) << 12) | ((c1 & 0x3F) << 6) | (c2 & 0x3F);
+        if (v >= 0x800 && !(v >= 0xD800 && v <= 0xDFFF)) cp = v;
+        i += 3;
+      } else {
+        i += 1;
+      }
+    } else if ((c & 0xF8) == 0xF0 && i + 3 < len) {
+      uint8_t c1 = static_cast<uint8_t>(data[i + 1]);
+      uint8_t c2 = static_cast<uint8_t>(data[i + 2]);
+      uint8_t c3 = static_cast<uint8_t>(data[i + 3]);
+      if ((c1 & 0xC0) == 0x80 && (c2 & 0xC0) == 0x80 && (c3 & 0xC0) == 0x80) {
+        uint32_t v = ((c & 0x07) << 18) | ((c1 & 0x3F) << 12) |
+                     ((c2 & 0x3F) << 6) | (c3 & 0x3F);
+        if (v >= 0x10000 && v <= 0x10FFFF) cp = v;
+        i += 4;
+      } else {
+        i += 1;
+      }
+    } else {
+      i += 1;
+    }
+    if (cp <= 0xFFFF) {
+      u16.push_back(static_cast<char16_t>(cp));
+    } else {
+      cp -= 0x10000;
+      u16.push_back(static_cast<char16_t>(0xD800 + (cp >> 10)));
+      u16.push_back(static_cast<char16_t>(0xDC00 + (cp & 0x3FF)));
+    }
+  }
+  outLen = static_cast<jint>(u16.size());
+  if (!caretSet) outCaret = outLen;
+  if (!selStartSet) outSelStart = outLen;
+  if (!selEndSet) outSelEnd = outLen;
+  return env->NewString(reinterpret_cast<const jchar*>(u16.data()),
+                        static_cast<jsize>(u16.size()));
+}
+
 static inline size_t safeUtf8Distance(const char* data, size_t byteLen) {
   if (!data || byteLen == 0) return 0;
   size_t count = 0;
@@ -86,8 +175,10 @@ static inline size_t safeUtf8Distance(const char* data, size_t byteLen) {
 
 static inline void throwJavaException(JNIEnv* env, const char* msg) {
   jclass c = env->FindClass("java/lang/Exception");
-  env->ThrowNew(c, msg);
-  env->DeleteLocalRef(c);
+  if (c) {
+    env->ThrowNew(c, msg);
+    env->DeleteLocalRef(c);
+  }
 }
 
 class CString {

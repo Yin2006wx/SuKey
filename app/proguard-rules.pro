@@ -8,8 +8,13 @@
 # disable obfuscation
 -dontobfuscate
 
-# Keep JNI interface
+# Keep JNI interface and native-accessed classes
 -keep class com.osfans.trime.core.* { *; }
+-keep class com.osfans.trime.core.data.DataManager {
+    public static java.lang.String resolveDeployedResourcePath(java.lang.String);
+}
+-keep class com.osfans.trime.data.opencc.OpenCCDictManager { *; }
+-keep class com.osfans.trime.data.userdict.UserDictManager { *; }
 
 # Keep Vosk offline ASR & JNA bindings for Release R8 builds
 -keep class org.vosk.** { *; }
@@ -26,9 +31,8 @@
 -keep class com.osfans.trime.crashreport.AcraReportSenderFactory { *; }
 -keep class com.osfans.trime.crashreport.AcraReportSender { *; }
 
-# remove kotlin null checks
+# Remove compiler-generated null checks while preserving explicit checkNotNull (!!).
 -assumenosideeffects class kotlin.jvm.internal.Intrinsics {
-    static void checkNotNull(...);
     static void checkExpressionValueIsNotNull(...);
     static void checkNotNullExpressionValue(...);
     static void checkReturnedValueIsNotNull(...);

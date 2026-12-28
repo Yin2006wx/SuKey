@@ -22,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import com.osfans.trime.R
 import com.osfans.trime.core.Candidates
 import com.osfans.trime.core.RimeMessage
+import com.osfans.trime.core.StatusProto
 import com.osfans.trime.daemon.RimeConnection
 import com.osfans.trime.daemon.launchOnReady
 import com.osfans.trime.data.clip.ClipboardEntity
@@ -82,6 +83,7 @@ class InputBarDelegate(override val di: DI) :
     private val clipboardMaskSensitive by prefs.clipboard.clipboardMaskSensitive
 
     private var clipboardTimeoutJob: Job? = null
+    private var inlineSuggestionJob: Job? = null
 
     private var isClipboardFresh: Boolean = false
     private var isInlineSuggestionPresent: Boolean = false
@@ -113,6 +115,7 @@ class InputBarDelegate(override val di: DI) :
             delay(timeout)
             isClipboardFresh = false
             clipboardTimeoutJob = null
+            ClipboardHelper.clearLastEntityIfSensitive()
             evalAlwaysUiState()
         }
     }
@@ -145,23 +148,30 @@ class InputBarDelegate(override val di: DI) :
                 navigator.open(InputRoute.Switches)
             }
         }.apply {
+            buttonsUi.firstButton?.onSwipe = swipeDownHideKeyboardCallback
             hideKeyboardButton.apply {
-                setOnClickListener { service.requestHideSelf(0) }
+                setOnClickListener {
+                    if (barStateMachine.currentState != InputBarStateMachine.State.Always) return@setOnClickListener
+                    service.requestHideSelf(0)
+                }
                 onSwipe = swipeDownHideKeyboardCallback
             }
             floatingToggleButton.apply {
                 contentDescription = context.getString(R.string.floating_keyboard_float)
                 setOnClickListener {
+                    if (barStateMachine.currentState != InputBarStateMachine.State.Always) return@setOnClickListener
                     service.requestFloatingMode(!service.isFloatingKeyboardActive)
                 }
             }
             clipboardUi.suggestionView.apply {
                 setOnClickListener {
+                    if (barStateMachine.currentState != InputBarStateMachine.State.Always) return@setOnClickListener
                     val content = ClipboardHelper.lastEntity?.text
                     content?.let { service.commitText(it) }
                     dismissClipboardSuggestion()
                 }
                 setOnLongClickListener {
+                    if (barStateMachine.currentState != InputBarStateMachine.State.Always) return@setOnLongClickListener true
                     ClipboardHelper.lastEntity?.takeIf { !it.sensitive }?.let {
                         AppUtils.launchClipEdit(context, it.id, ClipEditActivity.FROM_CLIPBOARD)
                     }
@@ -169,6 +179,7 @@ class InputBarDelegate(override val di: DI) :
                 }
             }
             clipboardUi.dismiss.setOnClickListener {
+                if (barStateMachine.currentState != InputBarStateMachine.State.Always) return@setOnClickListener
                 dismissClipboardSuggestion()
             }
         }
@@ -257,6 +268,8 @@ class InputBarDelegate(override val di: DI) :
     fun onDetachedFromWindow() {
         clipboardTimeoutJob?.cancel()
         clipboardTimeoutJob = null
+        inlineSuggestionJob?.cancel()
+        inlineSuggestionJob = null
         ClipboardHelper.removeOnUpdateListener(onClipboardUpdateListener)
     }
 
@@ -278,6 +291,7 @@ class InputBarDelegate(override val di: DI) :
 
     override fun onStartInput(info: EditorInfo) {
         evalAlwaysUiState()
+        syncToolbarStatus(rime.runDirect { statusCached })
     }
 
     /**
@@ -311,9 +325,13 @@ class InputBarDelegate(override val di: DI) :
 
     @RequiresApi(Build.VERSION_CODES.R)
     fun handleInlineSuggestions(response: InlineSuggestionsResponse): Boolean {
+        inlineSuggestionJob?.cancel()
+        inlineSuggestionJob = null
         val suggestions = response.inlineSuggestions
         if (suggestions.isEmpty()) {
             isInlineSuggestionPresent = false
+            alwaysUi.inlineSuggestionsUi.clear()
+            evalAlwaysUiState()
             return true
         }
         var pinned: InlineSuggestion? = null
@@ -330,19 +348,13 @@ class InputBarDelegate(override val di: DI) :
                 scrollable.add(it)
             }
         }
-        service.lifecycleScope.launch {
-            alwaysUi.inlineSuggestionsUi.setPinnedView(
-                pinned?.let { inflateInlineContentView(it) },
-            )
-        }
-        service.lifecycleScope.launch {
-            val views = scrollable.map { s ->
-                service.lifecycleScope.async {
-                    inflateInlineContentView(s)
-                }
-            }.awaitAll()
-            alwaysUi.inlineSuggestionsUi.setScrollableViews(views)
-        }
+        inlineSuggestionJob =
+            service.lifecycleScope.launch {
+                val pinnedDeferred = pinned?.let { async { inflateInlineContentView(it) } }
+                val scrollableViews = scrollable.map { s -> async { inflateInlineContentView(s) } }.awaitAll()
+                alwaysUi.inlineSuggestionsUi.setPinnedView(pinnedDeferred?.await())
+                alwaysUi.inlineSuggestionsUi.setScrollableViews(scrollableViews)
+            }
         isInlineSuggestionPresent = true
         evalAlwaysUiState()
         return true
@@ -376,5 +388,16 @@ class InputBarDelegate(override val di: DI) :
 
     override fun onRimeOptionUpdated(value: RimeMessage.OptionMessage.Data) {
         alwaysUi.updateButtonsStyle(value.option, value.value)
+    }
+
+    override fun onInputStatusUpdate(value: StatusProto) {
+        syncToolbarStatus(value)
+    }
+
+    private fun syncToolbarStatus(status: StatusProto) {
+        alwaysUi.updateButtonsStyle("ascii_mode", status.isAsciiMode)
+        alwaysUi.updateButtonsStyle("full_shape", status.isFullShape)
+        alwaysUi.updateButtonsStyle("simplification", status.isSimplified)
+        alwaysUi.updateButtonsStyle("ascii_punct", status.isAsciiPunct)
     }
 }

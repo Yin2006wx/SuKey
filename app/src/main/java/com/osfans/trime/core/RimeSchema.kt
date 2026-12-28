@@ -5,7 +5,12 @@
 
 package com.osfans.trime.core
 
-class RimeSchema(val schemaId: String) {
+class RimeSchema private constructor(
+    val schemaId: String,
+    loadNative: Boolean,
+) {
+    constructor(schemaId: String) : this(schemaId, loadNative = true)
+
     data class Switch(
         val name: String = "",
         val options: List<String> = listOf(),
@@ -17,24 +22,33 @@ class RimeSchema(val schemaId: String) {
     val alphabet: String
 
     init {
-        val schemaConfig = when {
-            schemaId.isEmpty() -> RimeConfig.openConfig("default")
+        if (!loadNative) {
+            switches = emptyList()
+            alphabet = ""
+        } else {
+            val schemaConfig = when {
+                schemaId.isEmpty() -> RimeConfig.openConfig("default")
 
-            schemaId.startsWith('.') ->
-                RimeConfig.openSchema(schemaId.substring(1))
+                schemaId.startsWith('.') ->
+                    RimeConfig.openSchema(schemaId.substring(1))
 
-            else -> RimeConfig.openSchema(schemaId)
-        }
-        schemaConfig.use {
-            switches = it.getList("switches") { path ->
-                Switch(
-                    name = getString("$path/name") ?: "",
-                    options = getList("$path/options", RimeConfig::getString),
-                    reset = getInt("$path/reset") ?: -1,
-                    states = getList("$path/states", RimeConfig::getString),
-                )
+                else -> RimeConfig.openSchema(schemaId)
             }
-            alphabet = it.getString("speller/alphabet") ?: ""
+            schemaConfig.use {
+                switches = it.getList("switches") { path ->
+                    Switch(
+                        name = getString("$path/name") ?: "",
+                        options = getList("$path/options", RimeConfig::getString),
+                        reset = getInt("$path/reset") ?: -1,
+                        states = getList("$path/states", RimeConfig::getString),
+                    )
+                }
+                alphabet = it.getString("speller/alphabet") ?: ""
+            }
         }
+    }
+
+    companion object {
+        val Empty = RimeSchema(".default", loadNative = false)
     }
 }

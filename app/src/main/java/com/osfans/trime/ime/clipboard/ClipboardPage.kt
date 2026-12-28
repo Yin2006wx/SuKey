@@ -5,13 +5,14 @@
 
 package com.osfans.trime.ime.clipboard
 
-import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Typeface
+import android.view.ContextThemeWrapper
 import androidx.lifecycle.lifecycleScope
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.map
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.osfans.trime.R
 import com.osfans.trime.data.clip.ClipboardHelper
 import com.osfans.trime.data.clip.FavoriteHelper
@@ -27,6 +28,7 @@ import com.osfans.trime.ime.page.InputRoute
 import com.osfans.trime.ui.main.ClipEditActivity
 import com.osfans.trime.util.AppUtils
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.kodein.di.DI
@@ -61,7 +63,7 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage(di) {
     private var favoriteEntitiesSubmitJob: Job? = null
 
     private val clipboardEntitiesAdapter by lazy {
-        object : ClipboardAdapter(scope, clipboardMaskSensitive) {
+        object : ClipboardAdapter(scope, { clipboardMaskSensitive }) {
             override fun onPaste(item: ClipboardItem) {
                 service.commitText(item.text)
                 if (clipboardReturnAfterPaste) {
@@ -102,7 +104,7 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage(di) {
     }
 
     private val favoriteEntitiesAdapter by lazy {
-        object : ClipboardAdapter(scope, false) {
+        object : ClipboardAdapter(scope, { false }) {
             override fun onPaste(item: ClipboardItem) {
                 service.commitText(item.text)
                 if (clipboardReturnAfterPaste) {
@@ -187,11 +189,11 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage(di) {
         val chooser = Intent.createChooser(target, null).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        service.startActivity(chooser)
+        runCatching { service.startActivity(chooser) }
     }
 
     private fun promptDeleteAll(action: suspend () -> Unit) {
-        val dialog = AlertDialog.Builder(context)
+        val dialog = MaterialAlertDialogBuilder(ContextThemeWrapper(context, R.style.Theme_TrimeAppTheme))
             .setTitle(R.string.delete_all)
             .setMessage(R.string.ask_to_delete_all)
             .setPositiveButton(R.string.ok) { _, _ ->
@@ -227,17 +229,19 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage(di) {
             everShown = true
             clipboardLayout.viewPager.setCurrentItem(initialTab, false)
         }
+        clipboardEntitiesSubmitJob?.cancel()
         clipboardEntitiesSubmitJob = service.lifecycleScope.launch {
             clipboardEntitiesPager.flow
                 .map { pagingData -> pagingData.map { it.toClipboardItem() } }
-                .collect {
+                .collectLatest {
                     clipboardEntitiesAdapter.submitData(it)
                 }
         }
+        favoriteEntitiesSubmitJob?.cancel()
         favoriteEntitiesSubmitJob = service.lifecycleScope.launch {
             favoriteEntitiesPager.flow
                 .map { pagingData -> pagingData.map { it.toClipboardItem() } }
-                .collect {
+                .collectLatest {
                     favoriteEntitiesAdapter.submitData(it)
                 }
         }
@@ -247,7 +251,13 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage(di) {
         clipboardEntitiesAdapter.dismissPopupMenu()
         favoriteEntitiesAdapter.dismissPopupMenu()
         clipboardEntitiesSubmitJob?.cancel()
+        clipboardEntitiesSubmitJob = null
         favoriteEntitiesSubmitJob?.cancel()
+        favoriteEntitiesSubmitJob = null
+    }
+
+    override fun onDispose() {
+        onHidden()
     }
 
     override fun refreshColors() {

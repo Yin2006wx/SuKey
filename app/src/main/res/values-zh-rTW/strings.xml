@@ -68,8 +68,8 @@
     <string name="custom_sound_effect_name">自訂按鍵音效</string>
     <string name="setup__next">下一步</string>
     <string name="done">完成</string>
-    <string name="setup__enable_ime_hint">在語言和輸入設定中啟用<b>同文輸入法</b></string>
-    <string name="setup__select_ime_hint">選擇<b>同文輸入法</b>作為預設輸入法</string>
+    <string name="setup__enable_ime_hint">在語言和輸入設定中啟用<b>素鍵</b></string>
+    <string name="setup__select_ime_hint">選擇<b>素鍵</b>作為預設輸入法</string>
     <string name="setup__enable_ime">啟用輸入法</string>
     <string name="setup__select_ime">選擇輸入法</string>
     <string name="setup__prev">上一步</string>
@@ -136,7 +136,7 @@
     <string name="use_app_specific_storage">使用應用程式專用儲存空間</string>
     <string name="sync_from_external_desc">每次部署或同步使用者資料前，先從指定資料夾匯入設定到內部儲存空間，同步後再匯出回該資料夾。需要較多儲存空間，建議有經驗的使用者使用。</string>
     <string name="use_app_specific_storage_desc">使用應用程式內部私有儲存空間，使用者需要支援的檔案管理器才能存取。解除安裝應用程式時，系統可能會詢問是否保留資料，請隨時做好備份。</string>
-    <string name="external_sync_select_folder_message">外部同步需要選擇資料夾。請選擇存放 Trime 設定檔的位置。</string>
+    <string name="external_sync_select_folder_message">外部同步需要選擇資料夾。請選擇存放素鍵設定檔的位置。</string>
     <string name="external_sync_fallback_app_storage">資料夾選擇失敗或已取消。儲存模式將回退為應用程式專屬儲存空間。</string>
     <string name="maintenance">維護</string>
     <string name="loading">正在載入…</string>
@@ -158,7 +158,7 @@
     <string name="disable">停用</string>
     <string name="a_regular_expression_per_line">每行一條正規表示式</string>
     <string name="custom_sound_effect_enabled">使用自訂按鍵音</string>
-    <string name="enable_landscape_mode">啟用橫屏模式</string>
+    <string name="enable_landscape_mode">啟用橫向模式</string>
     <string name="split_space_percent">自動分體鍵盤間距比例</string>
     <string name="floating_keyboard_drag_handle">拖動鍵盤</string>
     <string name="floating_keyboard_collapse">收合鍵盤</string>
@@ -168,7 +168,7 @@
     <string name="floating_keyboard_resize">調整鍵盤大小</string>
     <string name="floating_keyboard_height_limit">已達高度上限，向內拖動以縮小</string>
     <string name="setup__step_three">第 3 步</string>
-    <string name="setup__select_data_path_hint">選擇<b>同文輸入法</b>如何儲存 Rime 資料</string>
+    <string name="setup__select_data_path_hint">選擇<b>素鍵</b>如何儲存 Rime 資料</string>
     <string name="setup__select_data_path">選擇外部資料夾…</string>
     <string name="setup__data_path_imported">資料夾匯入成功</string>
     <string name="setup__data_path_import_failed">資料夾匯入失敗</string>
@@ -180,7 +180,7 @@
     <string name="data_path_permission_revoked">資料夾存取權限已被撤銷，請重新選擇資料夾。</string>
     <string name="grant_permission">授予權限</string>
     <string name="notification_permission_title">沒有通知權限</string>
-    <string name="notification_permission_message">缺少通知權限，同文無法在耗時操作完成後通知您。</string>
+    <string name="notification_permission_message">缺少通知權限，素鍵無法在耗時操作完成後通知您。</string>
     <string name="rime_daemon">Rime 常駐程式</string>
     <string name="restarting_rime">重新啟動 Rime</string>
     <string name="select_current_schema">選擇目前方案</string>
@@ -240,7 +240,7 @@
     <string name="horizontal_candidate_auto_fill">按需填充寬度</string>
     <string name="horizontal_candidate_always_fill">總是填充寬度</string>
     <string name="max_span_count">每行最大候選詞數</string>
-    <string name="max_span_count_landscape">每行最大候選詞數（橫屏）</string>
+    <string name="max_span_count_landscape">每行最大候選詞數（橫向）</string>
     <string name="user_dictionary">使用者詞典</string>
     <plurals name="exported_n_entries">
         <item quantity="other">已匯出 %1$d 個詞條</item>
@@ -261,8 +261,8 @@
     <string name="light">亮色</string>
     <string name="dark">暗色</string>
     <string name="never">從不</string>
-    <string name="landscape_only">僅限橫屏</string>
-    <string name="wide_or_landscape">寬螢幕或橫屏</string>
+    <string name="landscape_only">僅限橫向</string>
+    <string name="wide_or_landscape">寬螢幕或橫向</string>
     <string name="always">始終</string>
     <string name="preferred_voice_input">首選語音輸入法</string>
     <string name="no_voice_input_installed">尚未安裝語音輸入法</string>
@@ -295,9 +295,9 @@
     <string name="m3_section_system">系統設定</string>
     <string name="m3_desc_schemata">管理雙拼、魔然與各類 Rime 輸入方案</string>
     <string name="m3_desc_theme">極簡主題、自動深淺色與按鍵排版</string>
-    <string name="m3_desc_keyboard">按鍵提示、震動音效與滑動手勢</string>
+    <string name="m3_desc_keyboard">按鍵提示、振動音效與滑動手勢</string>
     <string name="m3_desc_candidates">候選字欄與懸浮候選視窗</string>
-    <string name="m3_desc_clipboard">剪貼紀錄、釘選與快捷建議</string>
+    <string name="m3_desc_clipboard">剪貼紀錄、置頂與快捷建議</string>
     <string name="m3_desc_userdict">匯出入與管理個人習慣詞頻</string>
     <string name="m3_desc_profile">資料儲存位置、同步與設定檔</string>
     <string name="m3_desc_general">內嵌組字、語音設定與分應用狀態</string>

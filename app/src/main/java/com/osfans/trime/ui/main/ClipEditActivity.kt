@@ -5,24 +5,26 @@
 
 package com.osfans.trime.ui.main
 
-import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import androidx.appcompat.app.AppCompatActivity
 import com.osfans.trime.data.clip.ClipboardHelper
 import com.osfans.trime.data.clip.FavoriteHelper
 import com.osfans.trime.databinding.ActivityClipEditBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import splitties.systemservices.inputMethodManager
 import timber.log.Timber
 
-class ClipEditActivity : Activity() {
+class ClipEditActivity : AppCompatActivity() {
     private val scope: CoroutineScope = MainScope()
     private var entityId: Int = -1
     private lateinit var editText: EditText
@@ -41,20 +43,30 @@ class ClipEditActivity : Activity() {
                 clipEditOk.setOnClickListener { finishEditing() }
             }
         setContentView(binding.root)
-        inputMethodManager.showSoftInput(editText, 0)
+        editText.post {
+            inputMethodManager.showSoftInput(editText, 0)
+        }
         processIntent(intent)
     }
 
     private fun finishEditing() {
         val str = editText.editableText.toString()
-        scope.launch {
-            when (clipType) {
-                FROM_CLIPBOARD -> ClipboardHelper.updateText(entityId, str)
-                FROM_COLLECTION -> FavoriteHelper.updateText(entityId, str)
-                else -> {}
+        val id = entityId
+        val type = clipType
+        if (id > 0 && str.isNotBlank()) {
+            scope.launch {
+                withContext(NonCancellable) {
+                    when (type) {
+                        FROM_CLIPBOARD -> ClipboardHelper.updateText(id, str)
+                        FROM_COLLECTION -> FavoriteHelper.updateText(id, str)
+                        else -> {}
+                    }
+                }
+                finish()
             }
+        } else {
+            finish()
         }
-        finish()
     }
 
     private fun setEntity(
@@ -63,10 +75,12 @@ class ClipEditActivity : Activity() {
     ) {
         entityId = id
         editText.setText(text)
+        editText.setSelection(text.length)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         processIntent(intent)
     }
 
@@ -95,11 +109,6 @@ class ClipEditActivity : Activity() {
                 }
             }
         }
-    }
-
-    override fun onStop() {
-        super.onStop()
-        finish()
     }
 
     override fun onDestroy() {

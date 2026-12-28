@@ -9,6 +9,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.annotation.Keep
 import androidx.room.withTransaction
+import com.osfans.trime.TrimeApplication
 import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.prefs.PreferenceDelegate
 import com.osfans.trime.util.WeakHashSet
@@ -34,6 +35,7 @@ object ClipboardHelper :
     }
 
     private val mutex = Mutex()
+    private val listenersLock = Any()
 
     var itemCount: Int = 0
         private set
@@ -45,18 +47,22 @@ object ClipboardHelper :
     private val onUpdateListeners = WeakHashSet<OnClipboardUpdateListener>()
 
     fun addOnUpdateListener(listener: OnClipboardUpdateListener) {
-        onUpdateListeners.add(listener)
+        synchronized(listenersLock) {
+            onUpdateListeners.add(listener)
+        }
     }
 
     fun removeOnUpdateListener(listener: OnClipboardUpdateListener) {
-        onUpdateListeners.remove(listener)
+        synchronized(listenersLock) {
+            onUpdateListeners.remove(listener)
+        }
     }
 
     private val clipPref = AppPrefs.defaultInstance().clipboard
 
     private val enabledPref = clipPref.clipboardListening
 
-    @Keep
+    @field:Keep
     private val enabledListener = PreferenceDelegate.OnChangeListener<Boolean> { _, value ->
         if (value) {
             clipboardManager.addPrimaryClipChangedListener(this)
@@ -67,41 +73,72 @@ object ClipboardHelper :
 
     private val limitPref = clipPref.clipboardLimit
 
-    @Keep
+    @field:Keep
     private val limitListener = PreferenceDelegate.OnChangeListener<Int> { _, _ ->
-        launch { removeOutdated() }
+        launch {
+            if (!TrimeApplication.getInstance().isDirectBootMode) {
+                removeOutdated()
+            }
+        }
     }
 
-    private val compareRules: Set<Regex> by lazy {
-        val rules by clipPref.clipboardCompareRules
-        rules
-            .split('\n')
-            .map { Regex(it.trim()) }
-            .toSet()
+    private val compareRulesPref = clipPref.clipboardCompareRules
+    private val outputRulesPref = clipPref.clipboardOutputRules
+
+    @Volatile
+    private var compareRules: Set<Regex> = emptySet()
+
+    @Volatile
+    private var outputRules: Set<Regex> = emptySet()
+
+    private fun compileRules(raw: String, trim: Boolean): Set<Regex> = raw.lines()
+        .map { if (trim) it.trim() else it }
+        .filter { it.isNotBlank() }
+        .mapNotNull { pattern ->
+            runCatching { Regex(pattern) }
+                .onFailure { Timber.w(it, "Ignoring invalid clipboard regex: %s", pattern) }
+                .getOrNull()
+        }
+        .toSet()
+
+    @field:Keep
+    private val compareRulesListener = PreferenceDelegate.OnChangeListener<String> { _, value ->
+        compareRules = compileRules(value, trim = true)
     }
 
-    private val outputRules: Set<Regex> by lazy {
-        val rules by clipPref.clipboardOutputRules
-        rules
-            .split('\n')
-            .map { Regex(it) }
-            .toSet()
+    @field:Keep
+    private val outputRulesListener = PreferenceDelegate.OnChangeListener<String> { _, value ->
+        outputRules = compileRules(value, trim = false)
     }
 
+    @Volatile
     var lastEntity: ClipboardEntity? = null
+
+    fun clearLastEntityIfSensitive() {
+        if (lastEntity?.sensitive == true) {
+            lastEntity = null
+        }
+    }
 
     private fun updateLastEntity(entity: ClipboardEntity) {
         lastEntity = entity
-        onUpdateListeners.forEach { it.onUpdate(entity) }
+        val snapshot = synchronized(listenersLock) { onUpdateListeners.toList() }
+        snapshot.forEach { it.onUpdate(entity) }
     }
 
     fun init(context: Context) {
         ClipDatabaseHolder.init(context)
+        compareRules = compileRules(compareRulesPref.getValue(), trim = true)
+        outputRules = compileRules(outputRulesPref.getValue(), trim = false)
+        compareRulesPref.registerOnChangeListener(compareRulesListener)
+        outputRulesPref.registerOnChangeListener(outputRulesListener)
         enabledListener.onChange(enabledPref.key, enabledPref.getValue())
         enabledPref.registerOnChangeListener(enabledListener)
-        limitListener.onChange(limitPref.key, limitPref.getValue())
         limitPref.registerOnChangeListener(limitListener)
-        launch { updateItemCount() }
+        if (!TrimeApplication.getInstance().isDirectBootMode) {
+            limitListener.onChange(limitPref.key, limitPref.getValue())
+            launch { runCatching { updateItemCount() } }
+        }
     }
 
     suspend fun get(id: Int) = dao.get(id)
@@ -125,11 +162,18 @@ object ClipboardHelper :
     }
 
     suspend fun delete(id: Int) {
+        if (lastEntity?.id == id) {
+            lastEntity = null
+        }
         dao.delete(id)
         updateItemCount()
     }
 
     suspend fun deleteAll(skipUnpinned: Boolean = true) {
+        val current = lastEntity
+        if (current != null && (!skipUnpinned || !current.pinned)) {
+            lastEntity = null
+        }
         if (skipUnpinned) {
             dao.deleteAllUnpinned()
         } else {
@@ -149,7 +193,11 @@ object ClipboardHelper :
      * - [outputRules] 输出规则。如果剪贴板内容与规则匹配，则不通知剪贴板管理器。
      */
     override fun onPrimaryClipChanged() {
-        val clip = clipboardManager.primaryClip ?: return
+        val clip = clipboardManager.primaryClip
+        if (clip == null) {
+            lastEntity = null
+            return
+        }
         val timestamp = clip.description.timestamp
         if (timestamp == lastClipTimestamp) return
         lastClipTimestamp = timestamp
@@ -162,9 +210,9 @@ object ClipboardHelper :
                 ) {
                     return@withLock
                 }
-                // Never persist sensitive clipboard entries (passwords/OTPs) to SQLite disk.
-                // Keep them in memory only for the transient suggestion bar timeout.
-                if (entity.sensitive) {
+                // Never persist sensitive clipboard entries (passwords/OTPs) to SQLite disk,
+                // and skip CE-storage DB writes during Direct Boot.
+                if (entity.sensitive || TrimeApplication.getInstance().isDirectBootMode) {
                     updateLastEntity(entity)
                     return@withLock
                 }
@@ -193,13 +241,10 @@ object ClipboardHelper :
 
     private suspend fun removeOutdated() {
         val limit = limitPref.getValue()
-        val unpinned = dao.getAllUnpinned()
-        if (unpinned.size > limit) {
-            val outdated =
-                unpinned
-                    .sortedBy { it.id }
-                    .getOrNull(unpinned.size - limit)
-            dao.deleteUnpinnedEarlierThan(outdated?.timestamp ?: System.currentTimeMillis())
+        when {
+            limit < 0 -> return
+            limit == 0 -> dao.deleteAllUnpinned()
+            else -> dao.trimUnpinnedToLimit(limit)
         }
     }
 }

@@ -82,6 +82,7 @@ class SegmentsPage(
             shareButton.apply {
                 isEnabled = false
                 setOnClickListener {
+                    if (sensitive) return@setOnClickListener
                     val text = adapter.joinedSegments
                     val target = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
@@ -90,18 +91,19 @@ class SegmentsPage(
                     val chooser = Intent.createChooser(target, null).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
-                    service.startActivity(chooser)
+                    runCatching { service.startActivity(chooser) }
                 }
             }
             searchButton.apply {
                 isEnabled = false
                 setOnClickListener {
+                    if (sensitive) return@setOnClickListener
                     val text = adapter.joinedSegments
                     val intent = Intent(Intent.ACTION_WEB_SEARCH).apply {
                         putExtra(SearchManager.QUERY, text)
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
-                    service.startActivity(intent)
+                    runCatching { service.startActivity(intent) }
                 }
             }
             starButton.apply {
@@ -124,6 +126,13 @@ class SegmentsPage(
                     // Keep the flag, or the copy would be recorded as a new plaintext row.
                     if (sensitive) clip.markSensitive()
                     clipboardManager.setPrimaryClip(clip)
+                    // Discard the temporary composing preview so Copy doesn't commit text into the editor.
+                    previewJob?.cancel()
+                    previewJob = null
+                    if (previewedText.isNotEmpty()) {
+                        runCatching { service.updateComposingText("") }
+                        previewedText = ""
+                    }
                     navigator.resetTo(InputRoute.Keyboard)
                 }
             }
@@ -139,9 +148,11 @@ class SegmentsPage(
                 buildList {
                     add(ui.selectButton)
                     add(ui.copyButton)
-                    if (!sensitive) add(ui.starButton)
-                    add(ui.searchButton)
-                    add(ui.shareButton)
+                    if (!sensitive) {
+                        add(ui.starButton)
+                        add(ui.searchButton)
+                        add(ui.shareButton)
+                    }
                 }
             val size = theme.style.run { candidateViewHeight + commentHeight }
             buttons.forEachIndexed { index, button ->

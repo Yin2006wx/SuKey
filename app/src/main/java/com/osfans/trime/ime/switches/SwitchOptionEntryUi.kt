@@ -99,9 +99,10 @@ class SwitchOptionEntryUi(
 
     val bkg =
         constraintLayout {
+            minHeight = dp(60)
             add(
                 contentColumn,
-                lParams(matchConstraints, matchConstraints) {
+                lParams(matchConstraints, wrapContent) {
                     startOfParent()
                     endOfParent()
                     topOfParent()
@@ -121,8 +122,9 @@ class SwitchOptionEntryUi(
         object : GestureFrame(ctx) {
             init {
                 setPadding(dp(4), dp(4), dp(4), dp(4))
-                add(bkg, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-                layoutParams = ViewGroup.LayoutParams(LayoutParams.MATCH_PARENT, dp(68))
+                minimumHeight = dp(68)
+                add(bkg, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+                layoutParams = ViewGroup.LayoutParams(LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             }
         }
 
@@ -189,8 +191,10 @@ class SwitchOptionEntryUi(
     /** Restyles the tile after a scheme switch; icon/text colors are re-applied on bind. */
     fun refreshColors() {
         resolveCardSurface(currentActive)
-        label.setTextColor(if (isStaticEntry) primaryTextColor() else secondaryTextColor())
-        textIcon.setTextColor(primaryTextColor())
+        val primary = primaryTextColor()
+        label.setTextColor(if (isStaticEntry) primary else secondaryTextColor())
+        textIcon.setTextColor(primary)
+        icon.drawable?.mutate()?.setTint(primary)
     }
 
     fun setEntry(entry: SwitchOptionEntry) {

@@ -38,9 +38,10 @@ data class ClipboardEntity(
         }
 
         fun fromClipData(clipData: ClipData): ClipboardEntity? {
+            if (clipData.itemCount <= 0) return null
             val desc = clipData.description
             val text = clipData.getItemAt(0).text?.toString() ?: return null
-            val type = desc.getMimeType(0)
+            val type = if (desc.mimeTypeCount > 0) desc.getMimeType(0) else ClipDescription.MIMETYPE_TEXT_PLAIN
             val sensitive = desc.extras?.getBoolean(IS_SENSITIVE) ?: false
             return ClipboardEntity(text = text, type = type, sensitive = sensitive)
         }

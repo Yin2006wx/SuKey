@@ -78,6 +78,8 @@ class RimeDispatcher(
 
     private val queue = LinkedBlockingQueue<WrappedRunnable>()
 
+    private val queueLock = Any()
+
     private val isRunning = AtomicBoolean(false)
 
     @Volatile
@@ -91,18 +93,33 @@ class RimeDispatcher(
         Timber.d("RimeDispatcher start()")
         internalScope.launch {
             mutex.withLock {
-                if (isRunning.compareAndSet(false, true)) {
+                val shouldRun =
+                    synchronized(queueLock) {
+                        isRunning.compareAndSet(false, true)
+                    }
+                if (shouldRun) {
                     rimeThread = Thread.currentThread()
+                    var startupSucceeded = false
                     try {
                         Timber.d("nativeStartup()")
                         controller.nativeStartup()
+                        startupSucceeded = true
                         while (isActive && isRunning.get()) {
                             val block = queue.take()
-                            block.run()
+                            runCatching { block.run() }
+                                .onFailure { Timber.e(it, "Uncaught exception in RimeDispatcher job $block") }
                         }
-                        Timber.i("nativeFinalize()")
-                        controller.nativeFinalize()
+                    } catch (t: Throwable) {
+                        Timber.e(t, "RimeDispatcher loop aborted")
                     } finally {
+                        synchronized(queueLock) {
+                            isRunning.set(false)
+                        }
+                        if (startupSucceeded) {
+                            Timber.i("nativeFinalize()")
+                            runCatching { controller.nativeFinalize() }
+                                .onFailure { Timber.e(it, "Error in nativeFinalize()") }
+                        }
                         rimeThread = null
                     }
                 }
@@ -116,9 +133,17 @@ class RimeDispatcher(
      */
     fun stop(): List<Runnable> {
         Timber.i("RimeDispatcher stop()")
-        return if (isRunning.compareAndSet(true, false)) {
+        val shouldStop =
+            synchronized(queueLock) {
+                if (isRunning.compareAndSet(true, false)) {
+                    queue.offer(WrappedRunnable.Empty)
+                    true
+                } else {
+                    false
+                }
+            }
+        return if (shouldStop) {
             runBlocking {
-                queue.offer(WrappedRunnable.Empty)
                 mutex.withLock {
                     val rest = mutableListOf<WrappedRunnable>()
                     queue.drainTo(rest)
@@ -136,9 +161,11 @@ class RimeDispatcher(
         context: CoroutineContext,
         block: Runnable,
     ) {
-        if (!isRunning.get()) {
-            throw IllegalStateException("Dispatcher is not in running state!")
+        synchronized(queueLock) {
+            if (!isRunning.get()) {
+                throw IllegalStateException("Dispatcher is not in running state!")
+            }
+            queue.offer(WrappedRunnable(block))
         }
-        queue.offer(WrappedRunnable(block))
     }
 }

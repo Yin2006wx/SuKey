@@ -5,6 +5,8 @@
 
 package com.osfans.trime.core
 
+import java.util.Locale
+
 sealed class RimeMessage<T>(
     open val data: T,
 ) {
@@ -136,9 +138,12 @@ sealed class RimeMessage<T>(
         fun nativeCreate(
             type: Int,
             params: Array<Any>,
-        ) = when (types[type]) {
+        ) = when (types.getOrNull(type)) {
             MessageType.Schema -> {
-                val (id, name) = (params[0] as String).split('/', limit = 2)
+                val raw = params[0] as String
+                val sep = raw.indexOf('/')
+                val id = if (sep >= 0) raw.substring(0, sep) else raw
+                val name = if (sep >= 0) raw.substring(sep + 1) else raw
                 SchemaMessage(SchemaItem(id, name))
             }
 
@@ -146,16 +151,17 @@ sealed class RimeMessage<T>(
                 val value = params[0] as String
                 OptionMessage(
                     OptionMessage.Data(
-                        value.substringAfter('!'),
+                        value.removePrefix("!"),
                         !value.startsWith('!'),
                     ),
                 )
             }
 
-            MessageType.Deploy ->
-                DeployMessage(
-                    DeployMessage.State.valueOf((params[0] as String).replaceFirstChar { it.titlecase() }),
-                )
+            MessageType.Deploy -> {
+                val rawState = (params[0] as String).replaceFirstChar { it.titlecase(Locale.ROOT) }
+                val state = DeployMessage.State.entries.firstOrNull { it.name == rawState }
+                if (state != null) DeployMessage(state) else UnknownMessage(params)
+            }
 
             MessageType.Commit ->
                 CommitTextMessage(params[0] as CommitProto)

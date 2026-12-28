@@ -22,10 +22,19 @@
     <color name="md_theme_surfaceContainerLow">#FFFFFF</color>
     <color name="md_theme_surfaceContainer">#EFF3F8</color>
     <color name="md_theme_surfaceContainerHigh">#E8EEF6</color>
+    <color name="md_theme_surfaceContainerHighest">#DDE4EE</color>
+    <color name="md_theme_surfaceVariant">#E2E8F0</color>
     <color name="md_theme_onSurface">#181C20</color>
     <color name="md_theme_onSurfaceVariant">#535D68</color>
     <color name="md_theme_outline">#737D89</color>
     <color name="md_theme_outlineVariant">#DCE2EA</color>
+    <color name="md_theme_inverseSurface">#2B3038</color>
+    <color name="md_theme_inverseOnSurface">#F1F4F9</color>
+    <color name="md_theme_inversePrimary">#A8C7FA</color>
+    <color name="md_theme_error">#DC2626</color>
+    <color name="md_theme_onError">#FFFFFF</color>
+    <color name="md_theme_errorContainer">#FEE2E2</color>
+    <color name="md_theme_onErrorContainer">#7F1D1D</color>
 
     <!-- Legacy aliases kept for compatibility -->
     <color name="colorPrimary">@color/md_theme_surface</color>

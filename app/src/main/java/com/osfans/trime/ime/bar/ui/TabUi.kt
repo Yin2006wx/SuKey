@@ -38,14 +38,18 @@ class TabUi(
     init {
         val firstButtonConfig = theme.toolBar.buttons.firstOrNull()
         val backButtonConfig = firstButtonConfig?.copy(
+            action = "",
             foreground = firstButtonConfig.foreground.copy(
                 style = theme.toolBar.backStyle,
+                optionStyles = emptyList(),
             ),
         )
         backButton = if (backButtonConfig != null) {
             ToolButton(ctx, backButtonConfig, scope)
         } else {
             ToolButton(ctx, R.drawable.ic_baseline_arrow_back_24, scope)
+        }.apply {
+            contentDescription = ctx.getString(androidx.appcompat.R.string.abc_action_bar_up_description)
         }
     }
 
@@ -53,7 +57,7 @@ class TabUi(
         typeface = Typeface.defaultFromStyle(Typeface.BOLD)
         gravity = gravityVerticalCenter
         textSize = theme.style.candidateTextSize
-        setTextColor(scope.colors.keyTextColor)
+        setTextColor(scope.colors.candidateTextColor)
     }
 
     private var external: View? = null
@@ -85,7 +89,9 @@ class TabUi(
     }
 
     fun setTitle(title: String) {
+        backButton.isVisible = true
         titleText.text = title
+        titleText.isVisible = title.isNotEmpty()
     }
 
     fun addExternal(
@@ -95,8 +101,9 @@ class TabUi(
         if (external != null) {
             throw IllegalStateException("TabBar external view is already present")
         }
+        val hasTitle = showTitle && titleText.text.isNotEmpty()
         backButton.isVisible = showTitle
-        titleText.isVisible = showTitle
+        titleText.isVisible = hasTitle
         external = view
         root.run {
             add(
@@ -104,7 +111,7 @@ class TabUi(
                 lParams(matchConstraints, size) {
                     centerVertically()
                     if (showTitle) {
-                        after(titleText, dp(8))
+                        after(if (hasTitle) titleText else backButton, dp(4))
                         endOfParent()
                     } else {
                         centerHorizontally()
@@ -124,6 +131,6 @@ class TabUi(
     /** Restyles the tab bar after a scheme switch. */
     fun refreshColors() {
         backButton.refreshColors()
-        titleText.setTextColor(scope.colors.keyTextColor)
+        titleText.setTextColor(scope.colors.candidateTextColor)
     }
 }

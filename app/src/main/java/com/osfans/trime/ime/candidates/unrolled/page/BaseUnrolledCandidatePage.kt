@@ -127,6 +127,7 @@ abstract class BaseUnrolledCandidatePage(di: DI) :
         Pager(
             config = PagingConfig(
                 pageSize = 48,
+                initialLoadSize = 48,
                 enablePlaceholders = false,
             ),
             pagingSourceFactory = {

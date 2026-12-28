@@ -5,6 +5,8 @@
 #include <opencc/DictConverter.hpp>
 #include <opencc/Exception.hpp>
 
+#include <exception>
+
 #include "jni-utils.h"
 
 extern "C" JNIEXPORT void JNICALL
@@ -16,5 +18,9 @@ Java_com_osfans_trime_data_opencc_OpenCCDictManager_openCCDictConv(
     opencc::ConvertDictionary(src_file, dest_file, "text", "ocd2");
   } catch (const opencc::Exception& e) {
     throwJavaException(env, e.what());
+  } catch (const std::exception& e) {
+    throwJavaException(env, e.what());
+  } catch (...) {
+    throwJavaException(env, "Unknown native error in OpenCC conversion");
   }
 }

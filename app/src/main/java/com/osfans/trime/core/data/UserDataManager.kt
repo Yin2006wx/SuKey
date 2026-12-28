@@ -47,6 +47,7 @@ object UserDataManager {
     """
 
     private val lock = Mutex()
+    private val treeUriLock = Any()
 
     private val json by lazy { Json }
 
@@ -98,14 +99,14 @@ object UserDataManager {
 
     private val isDirectBootMode get() = TrimeApplication.getInstance().isDirectBootMode
 
-    val userDataDir = File(externalFilesDir, "rime")
+    val userDataDir get() = File(externalFilesDir, "rime")
 
     private val dataStorageMode by AppPrefs.defaultInstance().profile.dataStorageMode
     private var externalRimeTreeUri by AppPrefs.defaultInstance().profile.externalRimeTreeUri
 
     private val externalRimeDir: Uri
         @SuppressLint("UseKtx")
-        get() = Uri.parse(externalRimeTreeUri)
+        get() = synchronized(treeUriLock) { Uri.parse(externalRimeTreeUri) }
 
     fun useExternalSync(): Boolean = dataStorageMode == DataStorageMode.EXTERNAL_SYNC
 
@@ -132,7 +133,8 @@ object UserDataManager {
      * freshly installed app has something to deploy.
      */
     fun ensureDefaultCustomConfig() {
-        val custom = File(userDataDir, DEFAULT_CUSTOM_FILE_NAME)
+        val dir = userDataDir.also { it.mkdirs() }
+        val custom = File(dir, DEFAULT_CUSTOM_FILE_NAME)
         if (!custom.exists() && custom.createNewFile()) {
             custom.writeText(SCHEMA_LIST_CUSTOM_PATCH.trimIndent())
         }
@@ -147,14 +149,16 @@ object UserDataManager {
      * the new tree from scratch.
      */
     fun persistTreeUri(uri: Uri) {
-        val previous = externalRimeTreeUri.takeIf { it.isNotEmpty() }
-            ?.let(Uri::parse)
-        if (previous != uri) {
-            previous?.let {
-                StorageAccess.releasePersistedPermission(it)
+        synchronized(treeUriLock) {
+            val previous = externalRimeTreeUri.takeIf { it.isNotEmpty() }
+                ?.let(Uri::parse)
+            if (previous != uri) {
+                previous?.let {
+                    StorageAccess.releasePersistedPermission(it)
+                }
+                externalRimeTreeUri = uri.toString()
+                File(dataDir, SYNC_MANIFEST_NAME).delete()
             }
-            externalRimeTreeUri = uri.toString()
-            File(dataDir, SYNC_MANIFEST_NAME).delete()
         }
     }
 
@@ -163,7 +167,16 @@ object UserDataManager {
         // before the first unlock; direct boot works from a device-protected copy instead.
         if (isDirectBootMode) return@withLock true
         if (!useExternalSync()) return@withLock true
-        if (!hasExternalAccess()) {
+        val (snapshotUriStr, targetExternalDir) =
+            synchronized(treeUriLock) {
+                val raw = externalRimeTreeUri
+                raw to Uri.parse(raw)
+            }
+        val hasAccess =
+            StorageAccess.persistedPermissions().any {
+                it.uri == targetExternalDir && it.read && it.write
+            }
+        if (!hasAccess) {
             DeployNotification.promptDataPathPermissionRevoked()
             return@withLock false
         }
@@ -175,7 +188,7 @@ object UserDataManager {
                 .getOrElse { SyncManifest("", emptyMap()) }
 
             val remoteMap = buildMap {
-                StorageAccess.walk(externalRimeDir)
+                StorageAccess.walk(targetExternalDir)
                     .collect { put(it.relativePath, it.file) }
             }
             val localMap = walkLocal(userDataDir)
@@ -212,7 +225,7 @@ object UserDataManager {
                 if (removed.any { path == it || path.startsWith("$it/") }) continue
 
                 try {
-                    syncEntry(path, localMap, remoteMap, oldManifest, newMap, removed)
+                    syncEntry(targetExternalDir, path, localMap, remoteMap, oldManifest, newMap, removed)
                 } catch (e: IOException) {
                     throw e
                 } catch (e: SecurityException) {
@@ -223,9 +236,20 @@ object UserDataManager {
                 }
             }
 
-            manifestFile.bufferedWriter().use {
-                val newManifest = createSyncManifest(newMap)
-                it.write(serializeSyncManifest(newManifest))
+            val stillSameTarget = synchronized(treeUriLock) { externalRimeTreeUri == snapshotUriStr }
+            if (stillSameTarget) {
+                val atomic = AtomicFile(manifestFile)
+                val out = atomic.startWrite()
+                try {
+                    out.bufferedWriter().use {
+                        val newManifest = createSyncManifest(newMap)
+                        it.write(serializeSyncManifest(newManifest))
+                    }
+                    atomic.finishWrite(out)
+                } catch (e: Exception) {
+                    atomic.failWrite(out)
+                    throw e
+                }
             }
         }
 
@@ -234,6 +258,7 @@ object UserDataManager {
     }
 
     private suspend fun syncEntry(
+        targetExternalDir: Uri,
         path: String,
         localMap: Map<String, File>,
         remoteMap: Map<String, StorageDocument>,
@@ -249,16 +274,32 @@ object UserDataManager {
 
         // --- Deletion handling ---
         if (inManifest != null && local == null && remote != null) {
-            Timber.d("Deleting external (local deletion detected): $path")
-            StorageAccess.delete(remote.uri)
-            if (remoteIsDir) removed += path
-            return
+            val hasNewRemoteChildren =
+                remoteIsDir &&
+                    remoteMap.keys.any { child ->
+                        child.startsWith("$path/") && !oldManifest.files.containsKey(child)
+                    }
+            if (!hasNewRemoteChildren) {
+                Timber.d("Deleting external (local deletion detected): $path")
+                StorageAccess.delete(remote.uri)
+                if (remoteIsDir) removed += path
+                return
+            }
+            Timber.d("Preserving external dir with new unsynced children: $path")
         }
         if (inManifest != null && local != null && remote == null) {
-            Timber.d("Deleting local (external deletion detected): $path")
-            FileUtils.delete(local).getOrThrow()
-            if (localIsDir) removed += path
-            return
+            val hasNewLocalChildren =
+                localIsDir &&
+                    localMap.keys.any { child ->
+                        child.startsWith("$path/") && !oldManifest.files.containsKey(child)
+                    }
+            if (!hasNewLocalChildren) {
+                Timber.d("Deleting local (external deletion detected): $path")
+                FileUtils.delete(local).getOrThrow()
+                if (localIsDir) removed += path
+                return
+            }
+            Timber.d("Preserving local dir with new unsynced children: $path")
         }
         if (inManifest != null && local == null && remote == null) {
             return
@@ -282,7 +323,7 @@ object UserDataManager {
             // Remote-only directory: mirror it locally.
             if (remoteIsDir && !localIsDir) resolveLocal(path).mkdirs()
             // Local-only directory: mirror it on the external side.
-            if (localIsDir && !remoteIsDir) remoteMkdir(path)
+            if (localIsDir && !remoteIsDir) remoteMkdir(targetExternalDir, path)
             newMap[path] = SyncManifest.Entry(0L, 0L, 0L, true, null)
             return
         }
@@ -330,7 +371,7 @@ object UserDataManager {
                 }
                 when (takeLocal) {
                     true -> {
-                        val pasted = paste(local, path)
+                        val pasted = paste(targetExternalDir, local, path)
                         // The local content was not modified by the transfer; reuse its digest.
                         finalHash = localDigest ?: localHash(local) ?: finalHash
                         finalLocalMtime = local.lastModified()
@@ -362,7 +403,7 @@ object UserDataManager {
             // went missing on one side was already resolved by the deletion handling
             // above, so there is nothing left to guard against here.
             local != null -> {
-                val pasted = paste(local, path)
+                val pasted = paste(targetExternalDir, local, path)
                 newMap[path] = SyncManifest.Entry(
                     local.lastModified(),
                     pasted.lastModified,
@@ -387,16 +428,17 @@ object UserDataManager {
     }
 
     private suspend fun paste(
+        targetExternalDir: Uri,
         local: File,
         relativePath: String,
     ): StorageDocument {
         val parent = relativePath.substringBeforeLast('/', "")
         val dirUri =
             if (parent.isEmpty()) {
-                externalRimeDir
+                targetExternalDir
             } else {
                 StorageAccess.mkdirp(
-                    externalRimeDir,
+                    targetExternalDir,
                     *parent.split('/').toTypedArray(),
                 ).uri
             }
@@ -421,9 +463,12 @@ object UserDataManager {
         }
     }
 
-    private suspend fun remoteMkdir(relativePath: String) {
+    private suspend fun remoteMkdir(
+        targetExternalDir: Uri,
+        relativePath: String,
+    ) {
         StorageAccess.mkdirp(
-            externalRimeDir,
+            targetExternalDir,
             *relativePath.split('/').toTypedArray(),
         )
     }

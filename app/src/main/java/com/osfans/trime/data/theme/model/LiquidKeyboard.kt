@@ -62,6 +62,20 @@ data class LiquidKeyboard(
 
     fun getTagList() = data.value.map { it.first }
 
+    /**
+     * Resolves a `liquid_keyboard` action argument to the matching tab index.
+     * Matches keyboard YAML id (case-insensitive), localized display name, or [DataType].
+     */
+    fun findIndexByArg(arg: String): Int {
+        if (arg.isEmpty() || arg == "-1") return -1
+        val typeMatch = runCatching { DataType.valueOf(arg.uppercase()) }.getOrNull()
+        return keyboards.indexOfFirst { kb ->
+            kb.id.equals(arg, ignoreCase = true) ||
+                kb.name == arg ||
+                (typeMatch != null && kb.type == typeMatch)
+        }
+    }
+
     fun getDataByIndex(index: Int): List<KeyItem> {
         val item = data.value[index]
         val tag = item.first

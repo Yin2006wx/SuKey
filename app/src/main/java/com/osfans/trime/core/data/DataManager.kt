@@ -6,6 +6,7 @@
 package com.osfans.trime.core.data
 
 import android.content.res.AssetManager
+import androidx.core.util.AtomicFile
 import com.osfans.trime.TrimeApplication
 import com.osfans.trime.util.FileUtils
 import com.osfans.trime.util.appContext
@@ -43,11 +44,11 @@ object DataManager {
 
     private val externalFilesDir get() = TrimeApplication.getInstance().externalFilesDir
 
-    val sharedDataDir = File(externalFilesDir, "shared").also { it.mkdirs() }
-    val userDataDir = File(externalFilesDir, "rime").also { it.mkdirs() }
+    val sharedDataDir get() = File(externalFilesDir, "shared").also { it.mkdirs() }
+    val userDataDir get() = File(externalFilesDir, "rime").also { it.mkdirs() }
 
-    val prebuiltDataDir = File(sharedDataDir, "build")
-    val stagingDir = File(userDataDir, "build")
+    val prebuiltDataDir get() = File(sharedDataDir, "build")
+    val stagingDir get() = File(userDataDir, "build")
 
     /**
      * Return the absolute path of the compiled config file
@@ -68,18 +69,28 @@ object DataManager {
 
     fun sync(): Unit = lock.withLock {
         val currentFilesDir = filesDir
+        val currentExternalDir = externalFilesDir
         val destChecksumsFile = File(currentFilesDir, DATA_CHECKSUMS_NAME)
+        val newChecksums = appContext.assets.dataChecksums()
         if (lastSyncedDir == currentFilesDir.absolutePath && destChecksumsFile.exists()) {
-            return
+            val allPresent = newChecksums.files.keys.all { File(currentExternalDir, it).exists() }
+            if (allPresent) {
+                return
+            }
         }
         val oldChecksums =
             destChecksumsFile
                 .runCatching { deserializeDataChecksums(bufferedReader().use { it.readText() }) }
                 .getOrElse { DataChecksums("", emptyMap()) }
 
-        val newChecksums = appContext.assets.dataChecksums()
         val diffs = DataDiff.diff(oldChecksums, newChecksums)
-        if (diffs.isEmpty() && destChecksumsFile.exists()) {
+        val missingFiles =
+            if (diffs.isEmpty()) {
+                newChecksums.files.keys.filter { !File(currentExternalDir, it).exists() }
+            } else {
+                emptyList()
+            }
+        if (diffs.isEmpty() && missingFiles.isEmpty() && destChecksumsFile.exists()) {
             lastSyncedDir = currentFilesDir.absolutePath
             Timber.d("Data assets already up to date")
             return
@@ -90,30 +101,48 @@ object DataManager {
             when (it) {
                 is DataDiff.CreateFile,
                 is DataDiff.UpdateFile,
-                -> appContext.assets.copyFile(it.path)
+                -> appContext.assets.copyFile(currentExternalDir, it.path)
 
                 is DataDiff.DeleteDir,
                 is DataDiff.DeleteFile,
-                -> removePath(it.path).getOrThrow()
+                -> removePath(currentExternalDir, it.path).getOrThrow()
             }
         }
+        missingFiles.forEach { path ->
+            Timber.d("Restoring missing asset: $path")
+            appContext.assets.copyFile(currentExternalDir, path)
+        }
 
-        destChecksumsFile.bufferedWriter().use {
-            it.write(serializeDataChecksums(newChecksums))
+        val atomic = AtomicFile(destChecksumsFile)
+        val out = atomic.startWrite()
+        try {
+            out.bufferedWriter().use {
+                it.write(serializeDataChecksums(newChecksums))
+            }
+            atomic.finishWrite(out)
+        } catch (e: Exception) {
+            atomic.failWrite(out)
+            throw e
         }
         lastSyncedDir = currentFilesDir.absolutePath
 
         Timber.d("Synced!")
     }
 
-    private fun AssetManager.copyFile(filename: String) {
+    private fun AssetManager.copyFile(
+        targetRoot: File,
+        filename: String,
+    ) {
         open(filename).use { i ->
-            File(externalFilesDir, filename)
+            File(targetRoot, filename)
                 .also { it.parentFile?.mkdirs() }
                 .outputStream()
                 .use { o -> i.copyTo(o) }
         }
     }
 
-    private fun removePath(path: String) = FileUtils.delete(externalFilesDir.resolve(path))
+    private fun removePath(
+        targetRoot: File,
+        path: String,
+    ) = FileUtils.delete(targetRoot.resolve(path))
 }

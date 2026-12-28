@@ -44,12 +44,7 @@ class SetupFragment : Fragment() {
     ): View {
         val viewBinding = FragmentSetupBinding.inflate(inflater).apply {
             cardExternalSync.setOnClickListener { selectStorageMode(DataStorageMode.EXTERNAL_SYNC) }
-            syncFromExternalOption.setOnClickListener { selectStorageMode(DataStorageMode.EXTERNAL_SYNC) }
-            syncFromExternalDesc.setOnClickListener { selectStorageMode(DataStorageMode.EXTERNAL_SYNC) }
-
             cardAppStorage.setOnClickListener { selectStorageMode(DataStorageMode.APP_STORAGE) }
-            appSpecificStorageOption.setOnClickListener { selectStorageMode(DataStorageMode.APP_STORAGE) }
-            appSpecificStorageDesc.setOnClickListener { selectStorageMode(DataStorageMode.APP_STORAGE) }
         }
         binding = viewBinding
         sync()

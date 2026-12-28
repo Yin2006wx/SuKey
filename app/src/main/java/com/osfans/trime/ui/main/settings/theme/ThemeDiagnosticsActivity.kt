@@ -22,6 +22,7 @@ import com.osfans.trime.data.theme.ThemeDiagnostics
 import com.osfans.trime.data.theme.ThemeManager
 import com.osfans.trime.databinding.ActivityThemeDiagnosticsBinding
 import com.osfans.trime.util.DeviceInfo
+import com.osfans.trime.util.isNightMode
 import com.osfans.trime.util.toast
 import splitties.systemservices.clipboardManager
 import splitties.views.recyclerview.verticalLayoutManager
@@ -47,9 +48,11 @@ class ThemeDiagnosticsActivity : AppCompatActivity() {
             }
             windowInsets
         }
-        WindowCompat
-            .getInsetsController(window, window.decorView)
-            .isAppearanceLightStatusBars = false
+        val isNightMode = resources.configuration.isNightMode()
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !isNightMode
+            isAppearanceLightNavigationBars = !isNightMode
+        }
 
         setContentView(binding.root)
         val theme = ThemeManager.activeTheme
@@ -87,7 +90,9 @@ class ThemeDiagnosticsActivity : AppCompatActivity() {
                         putExtra(Intent.EXTRA_SUBJECT, getString(R.string.theme_diagnostics))
                         putExtra(Intent.EXTRA_TEXT, report)
                     }
-                startActivity(Intent.createChooser(target, getString(R.string.share)))
+                runCatching {
+                    startActivity(Intent.createChooser(target, getString(R.string.share)))
+                }
             }
         }
     }

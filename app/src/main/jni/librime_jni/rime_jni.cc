@@ -36,10 +36,10 @@ class Rime {
     return instance;
   }
 
-  void startup(const std::string& sharedDir, const std::string& userDir,
+  bool startup(const std::string& sharedDir, const std::string& userDir,
                const std::string& versionName, bool fullCheck,
                const RimeNotificationHandler& notificationHandler) {
-    if (!rime) return;
+    if (!rime) return false;
     sharedDir_ = sharedDir;
     userDir_ = userDir;
     versionName_ = versionName;
@@ -57,7 +57,11 @@ class Rime {
     rime->setup(&trime_traits);
     rime->initialize(&trime_traits);
     rime->set_notification_handler(notificationHandler, GlobalRef->jvm);
-    rime->start_maintenance(fullCheck);
+    return rime->start_maintenance(fullCheck) != False;
+  }
+
+  void joinMaintenanceThread() {
+    if (rime) rime->join_maintenance_thread();
   }
 
  private:
@@ -136,9 +140,11 @@ class Rime {
 
   std::string currentSchemaId() {
     char result[MAX_BUFFER_LENGTH];
-    return rime->get_current_schema(session(), result, MAX_BUFFER_LENGTH)
-               ? result
-               : "";
+    if (!rime->get_current_schema(session(), result, MAX_BUFFER_LENGTH)) {
+      return "";
+    }
+    result[MAX_BUFFER_LENGTH - 1] = '\0';
+    return result;
   }
 
   std::vector<SchemaItem> schemaList() {
@@ -262,7 +268,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* jvm, void* reserved) {
   return JNI_VERSION_1_6;
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_osfans_trime_core_Rime_startupRime(
+extern "C" JNIEXPORT jboolean JNICALL Java_com_osfans_trime_core_Rime_startupRime(
     JNIEnv* env, jclass clazz, jstring shared_dir, jstring user_dir,
     jstring version_name, jboolean full_check) {
   std::string sharedDir = CString(env, shared_dir);
@@ -286,8 +292,15 @@ extern "C" JNIEXPORT void JNICALL Java_com_osfans_trime_core_Rime_startupRime(
     }
     auto vararg = JRef<jobjectArray>(
         env, env->NewObjectArray(1, GlobalRef->Object, nullptr));
-    if (!*vararg) return;
+    if (!*vararg) {
+      if (env->ExceptionCheck()) env->ExceptionClear();
+      return;
+    }
     JString jValue(env, message_value);
+    if (!*jValue || env->ExceptionCheck()) {
+      if (env->ExceptionCheck()) env->ExceptionClear();
+      return;
+    }
     env->SetObjectArrayElement(*vararg, 0, *jValue);
     env->CallStaticVoidMethod(GlobalRef->Rime, GlobalRef->HandleRimeMessage,
                               type, *vararg);
@@ -296,8 +309,16 @@ extern "C" JNIEXPORT void JNICALL Java_com_osfans_trime_core_Rime_startupRime(
     }
   };
 
-  Rime::Instance().startup(sharedDir, userDir, versionName, full_check,
-                           notificationHandler);
+  return Rime::Instance().startup(sharedDir, userDir, versionName, full_check,
+                                  notificationHandler)
+             ? JNI_TRUE
+             : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_osfans_trime_core_Rime_joinRimeMaintenanceThread(JNIEnv* env,
+                                                          jclass /* thiz */) {
+  Rime::Instance().joinMaintenanceThread();
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -405,7 +426,8 @@ Java_com_osfans_trime_core_Rime_getRimeSchemaList(JNIEnv* env,
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_osfans_trime_core_Rime_getCurrentRimeSchema(JNIEnv* env,
                                                      jclass /* thiz */) {
-  return env->NewStringUTF(Rime::Instance().currentSchemaId().c_str());
+  const std::string id = Rime::Instance().currentSchemaId();
+  return utf8ToJString(env, id.data(), id.size());
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -425,7 +447,8 @@ Java_com_osfans_trime_core_Rime_simulateRimeKeySequence(JNIEnv* env,
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_osfans_trime_core_Rime_getRimeRawInput(JNIEnv* env,
                                                 jclass /* thiz */) {
-  return env->NewStringUTF(Rime::Instance().rawInput().data());
+  const std::string input = Rime::Instance().rawInput();
+  return utf8ToJString(env, input.data(), input.size());
 }
 
 extern "C" JNIEXPORT jint JNICALL
@@ -437,7 +460,8 @@ Java_com_osfans_trime_core_Rime_getRimeCaretPos(JNIEnv* env,
 extern "C" JNIEXPORT void JNICALL
 Java_com_osfans_trime_core_Rime_setRimeCaretPos(JNIEnv* env, jclass /* thiz */,
                                                 jint caret_pos) {
-  Rime::Instance().setCaretPosition(caret_pos);
+  if (caret_pos < 0) return;
+  Rime::Instance().setCaretPosition(static_cast<size_t>(caret_pos));
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -445,7 +469,8 @@ Java_com_osfans_trime_core_Rime_selectRimeCandidate(JNIEnv* env,
                                                     jclass /* thiz */,
                                                     jint index,
                                                     jboolean global) {
-  return Rime::Instance().selectCandidate(index, global);
+  if (index < 0) return JNI_FALSE;
+  return Rime::Instance().selectCandidate(static_cast<size_t>(index), global);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -453,7 +478,8 @@ Java_com_osfans_trime_core_Rime_deleteRimeCandidate(JNIEnv* env,
                                                     jclass /* thiz */,
                                                     jint index,
                                                     jboolean global) {
-  return Rime::Instance().deleteCandidate(index, global);
+  if (index < 0) return JNI_FALSE;
+  return Rime::Instance().deleteCandidate(static_cast<size_t>(index), global);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL

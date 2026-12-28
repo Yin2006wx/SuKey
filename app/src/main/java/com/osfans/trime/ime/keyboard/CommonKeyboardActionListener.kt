@@ -11,6 +11,7 @@ import android.view.ContextThemeWrapper
 import android.view.KeyEvent
 import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
+import com.osfans.trime.BuildConfig
 import com.osfans.trime.R
 import com.osfans.trime.core.KeyModifiers
 import com.osfans.trime.core.RimeApi
@@ -39,7 +40,9 @@ import com.osfans.trime.util.buildIntentFromArgument
 import com.osfans.trime.util.customFormatDateTime
 import com.osfans.trime.util.isAsciiPrintable
 import com.osfans.trime.util.toast
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.kodein.di.DI
 import org.kodein.di.DIAware
 import org.kodein.di.instance
@@ -150,7 +153,7 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                         KeyEvent.KEYCODE_SETTINGS -> handleSettings(action)
                         KeyEvent.KEYCODE_PROG_RED -> showColorPicker()
                         KeyEvent.KEYCODE_MENU -> showEnabledSchemaPicker()
-                        KeyEvent.KEYCODE_VOICE_ASSIST -> switchToVoiceInputMethod()
+                        KeyEvent.KEYCODE_VOICE_ASSIST -> if (!service.isPasswordInput) switchToVoiceInputMethod()
                         else -> handleDefaultKeyAction(action, sourceKeyboard)
                     }
                 }
@@ -159,16 +162,16 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
             private fun handleSwitchCharset(action: KeyAction) {
                 val option = action.toggle.ifEmpty { return }
 
-                rime.launchOnReady { api ->
-                    service.lifecycleScope.launch {
-                        val isEnabled = api.getRuntimeOption(option)
-                        val isComposing = api.statusCached.isComposing
-                        api.setRuntimeOption(option, !isEnabled)
-                        if (option == "ascii_mode" && isComposing) {
-                            api.getRawInput().takeIf { it.isNotEmpty() }?.let {
-                                service.commitText(it)
-                                api.clearComposition()
+                service.postRimeJob {
+                    val isEnabled = getRuntimeOption(option)
+                    val isComposing = statusCached.isComposing
+                    setRuntimeOption(option, !isEnabled)
+                    if (option == "ascii_mode" && isComposing) {
+                        getRawInput().takeIf { it.isNotEmpty() }?.let { raw ->
+                            withContext(Dispatchers.Main.immediate) {
+                                service.commitText(raw)
                             }
+                            clearComposition()
                         }
                     }
                 }
@@ -202,7 +205,7 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
 
                     "set_theme" -> handleTheme(arg)
 
-                    "broadcast" -> service.sendBroadcast(Intent(arg))
+                    "broadcast" -> handleBroadcastCommand(arg)
 
                     "clipboard" -> handleClipboard()
 
@@ -228,17 +231,11 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
 
             private fun handleLiquidKeyboard(arg: String) {
                 // for compatibility
-                if (arg == "剪贴" || arg == "clipboard") {
+                if (arg == "剪贴" || arg == "剪貼" || arg.equals("clipboard", ignoreCase = true)) {
                     navigator.open(InputRoute.Clipboard())
                     return
                 }
-                val liquidTagList = theme.liquidKeyboard.getTagList()
-                val index = liquidTagList.indexOfFirst { tag ->
-                    tag.label == arg || runCatching {
-                        LiquidKeyboard.DataType.valueOf(arg.uppercase())
-                    }.getOrNull() == tag.type
-                }
-
+                val index = theme.liquidKeyboard.findIndexByArg(arg)
                 if (index >= 0) {
                     navigator.open(InputRoute.Liquid)
                     liquidPage.setDataByIndex(index)
@@ -279,8 +276,22 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                 }
             }
 
+            private fun handleBroadcastCommand(action: String) {
+                if (action.isBlank()) return
+                if (action.startsWith("android.") ||
+                    action.startsWith("com.android.") ||
+                    action.startsWith("${BuildConfig.APPLICATION_ID}.")
+                ) {
+                    Timber.w("Blocked restricted broadcast action: $action")
+                    return
+                }
+                runCatching { service.sendBroadcast(Intent(action)) }
+                    .onFailure { Timber.w(it, "Failed to send broadcast: $action") }
+            }
+
             private fun handleClipboard() {
                 clipboardManager.primaryClip
+                    ?.takeIf { it.itemCount > 0 }
                     ?.getItemAt(0)
                     ?.coerceToText(service)
                     ?.let { service.commitText(it.toString()) }
@@ -323,16 +334,15 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
             private fun handleIntentAction(command: String, arg: String) {
                 buildIntentFromAction(command, arg)?.let { intent ->
                     intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_HISTORY
-                    service.startActivity(intent)
+                    runCatching { service.startActivity(intent) }
+                        .onFailure { Timber.w(it, "Failed to launch action intent: $command") }
                 }
             }
 
             private fun handleSelectCandidate(arg: String) {
                 val index = arg.toIntOrNull() ?: return
-                rime.launchOnReady { api ->
-                    service.lifecycleScope.launch {
-                        api.selectCandidate(index, false)
-                    }
+                service.postRimeJob {
+                    selectCandidate(index, false)
                 }
             }
 
@@ -456,31 +466,40 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
             override fun onText(input: String) {
                 if (input.isEmpty()) return
                 Timber.d("onText: $input")
-                val status = rime.run { statusCached }
-                if (!input[0].isAsciiPrintable() && status.isComposing) {
-                    service.postRimeJob { commitComposition() }
-                }
+                val status = rime.runDirect { statusCached }
+                val shouldCommitFirst = !input[0].isAsciiPrintable() && status.isComposing
 
                 val escaped = input.replace("{}", "{braceleft}{braceright}")
-                var i = 0
-                while (i < escaped.length) {
-                    val value = when (val match = TEXT_INPUT_PATTERN.matchEntire(escaped.substring(i))) {
-                        match if (match != null) -> match.groupValues[1]
-                        else -> escaped[i].toString()
+                val chunks = buildList {
+                    var i = 0
+                    while (i < escaped.length) {
+                        val value = when (val match = TEXT_INPUT_PATTERN.matchEntire(escaped.substring(i))) {
+                            match if (match != null) -> match.groupValues[1]
+                            else -> escaped[i].toString()
+                        }
+                        add(value)
+                        i += value.length
                     }
+                }
 
-                    service.postRimeJob {
-                        if (value.run { startsWith('{') && endsWith('}') }) {
+                service.postRimeJob {
+                    if (shouldCommitFirst) {
+                        commitComposition()
+                    }
+                    for (value in chunks) {
+                        if (value.startsWith('{') && value.endsWith('}')) {
                             val token = value.removeSurrounding("{", "}")
-                            onAction(theme.resolveAction(token))
+                            withContext(Dispatchers.Main.immediate) {
+                                onAction(theme.resolveAction(token))
+                            }
                         } else if (!value[0].isAsciiPrintable()) {
-                            service.commitText(value)
+                            withContext(Dispatchers.Main.immediate) {
+                                service.commitText(value)
+                            }
                         } else {
                             simulateKeySequence(value)
                         }
                     }
-
-                    i += value.length
                 }
             }
         }

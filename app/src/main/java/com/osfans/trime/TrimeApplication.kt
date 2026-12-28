@@ -163,13 +163,17 @@ class TrimeApplication :
         val acraHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
             val crashTime = System.currentTimeMillis()
-            val sharedPrefs = PreferenceManager.getDefaultSharedPreferences(ctx)
-            val lastCrashTimePrefKey = "last_crash_time"
-            val lastCrashTime = sharedPrefs.getLong(lastCrashTimePrefKey, -1L)
-            sharedPrefs.edit(commit = true) {
-                putLong(lastCrashTimePrefKey, crashTime)
-            }
-            if (crashTime - lastCrashTime <= 10_000L) {
+            val lastCrashTime =
+                runCatching {
+                    val sharedPrefs = PreferenceManager.getDefaultSharedPreferences(ctx)
+                    val lastCrashTimePrefKey = "last_crash_time"
+                    val prev = sharedPrefs.getLong(lastCrashTimePrefKey, -1L)
+                    sharedPrefs.edit(commit = true) {
+                        putLong(lastCrashTimePrefKey, crashTime)
+                    }
+                    prev
+                }.getOrDefault(-1L)
+            if (lastCrashTime > 0L && crashTime - lastCrashTime <= 10_000L) {
                 // continuous crashes within 10 seconds, maybe in a crash loop. just bail
                 exitProcess(10)
             }
@@ -182,70 +186,71 @@ class TrimeApplication :
         }
         instance = this
         runCatching { DynamicColors.applyToActivitiesIfAvailable(this) }
-        try {
-            if (BuildConfig.DEBUG) {
-                Timber.plant(
-                    object : Timber.DebugTree() {
-                        override fun createStackElementTag(element: StackTraceElement): String = "${super.createStackElementTag(element)}|${element.fileName}:${element.lineNumber}"
+        if (BuildConfig.DEBUG) {
+            Timber.plant(
+                object : Timber.DebugTree() {
+                    override fun createStackElementTag(element: StackTraceElement): String = "${super.createStackElementTag(element)}|${element.fileName}:${element.lineNumber}"
 
-                        override fun log(
-                            priority: Int,
-                            tag: String?,
-                            message: String,
-                            t: Throwable?,
-                        ) {
-                            super.log(
-                                priority,
-                                "[${Thread.currentThread().name}] ${tag?.substringBefore('|')}",
-                                "${tag?.substringAfter('|')}] $message",
-                                t,
-                            )
-                        }
-                    },
-                )
-            } else {
-                Timber.plant(
-                    object : Timber.Tree() {
-                        override fun log(
-                            priority: Int,
-                            tag: String?,
-                            message: String,
-                            t: Throwable?,
-                        ) {
-                            if (priority < Log.INFO) return
-                            Log.println(priority, "[${Thread.currentThread().name}]", message)
-                        }
-                    },
-                )
-            }
-            val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(ctx)
+                    override fun log(
+                        priority: Int,
+                        tag: String?,
+                        message: String,
+                        t: Throwable?,
+                    ) {
+                        super.log(
+                            priority,
+                            "[${Thread.currentThread().name}] ${tag?.substringBefore('|')}",
+                            "${tag?.substringAfter('|')}] $message",
+                            t,
+                        )
+                    }
+                },
+            )
+        } else {
+            Timber.plant(
+                object : Timber.Tree() {
+                    override fun log(
+                        priority: Int,
+                        tag: String?,
+                        message: String,
+                        t: Throwable?,
+                    ) {
+                        if (priority < Log.INFO) return
+                        Log.println(priority, "[${Thread.currentThread().name}]", message)
+                    }
+                },
+            )
+        }
+        val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(ctx)
 
-            Timber.d("isDirectBootMode=$isDirectBootMode")
+        Timber.d("isDirectBootMode=$isDirectBootMode")
 
-            val appPrefs = AppPrefs.initDefault(sharedPreferences)
-            // record last pid for crash logs
-            appPrefs.internal.pid.apply {
-                val currentPid = Process.myPid()
-                lastPid = getValue()
-                Timber.d("Last pid is $lastPid. Set it to current pid: $currentPid")
-                setValue(currentPid)
-            }
-            ClipboardHelper.init(ctx)
-            FavoriteHelper.init(ctx)
-            if (!isDirectBootMode) {
-                // Ensure ThemeManager provider is registered on main thread before IO sync.
-                ThemeManager.prefs
-                coroutineScope.launch(Dispatchers.IO) {
+        val appPrefs = AppPrefs.initDefault(sharedPreferences)
+        // record last pid for crash logs
+        appPrefs.internal.pid.apply {
+            val currentPid = Process.myPid()
+            lastPid = getValue()
+            Timber.d("Last pid is $lastPid. Set it to current pid: $currentPid")
+            setValue(currentPid)
+        }
+        runCatching { ClipboardHelper.init(ctx) }
+            .onFailure { Timber.e(it, "Failed to initialize ClipboardHelper") }
+        runCatching { FavoriteHelper.init(ctx) }
+            .onFailure { Timber.e(it, "Failed to initialize FavoriteHelper") }
+        if (!isDirectBootMode) {
+            // Ensure ThemeManager provider is registered on main thread before IO sync.
+            ThemeManager.prefs
+            coroutineScope.launch(Dispatchers.IO) {
+                runCatching {
                     AppPrefs.defaultInstance().syncToDeviceEncryptedStorage()
                     ThemeManager.syncToDeviceEncryptedStorage()
-                }
+                }.onFailure { Timber.w(it, "Failed to sync prefs to device-encrypted storage") }
             }
-            registerBroadcastReceiver()
-            startWorkManager()
-        } catch (e: Exception) {
-            e.fillInStackTrace()
-            return
         }
+        runCatching { registerBroadcastReceiver() }
+            .onFailure { Timber.e(it, "Failed to register RimeIntentReceiver") }
+        runCatching { startWorkManager() }
+            .onFailure { Timber.e(it, "Failed to schedule BackgroundSyncWork") }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

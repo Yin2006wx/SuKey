@@ -6,6 +6,7 @@
 package com.osfans.trime.ime.switches
 
 import android.app.Dialog
+import android.view.ContextThemeWrapper
 import android.view.View
 import android.widget.PopupMenu
 import android.widget.Toast
@@ -148,7 +149,7 @@ class SwitchOptionPage(di: DI) :
                                 it.applyOption(entry.switch.name, !oldValue)
                             }
                         } else {
-                            val popup = PopupMenu(context, view)
+                            val popup = PopupMenu(ContextThemeWrapper(context, R.style.Theme_TrimeAppTheme), view)
                             val menu = popup.menu
                             entry.switch.states.forEachIndexed { i, state ->
                                 menu.add(0, 0, 0, state).apply {

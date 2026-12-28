@@ -6,30 +6,37 @@
 package com.osfans.trime.core
 
 import timber.log.Timber
+import java.util.concurrent.atomic.AtomicLong
 
 class RimeConfig private constructor(
-    private var peer: Long,
+    initialPeer: Long,
 ) : AutoCloseable {
+    private val peer = AtomicLong(initialPeer)
 
-    fun getInt(key: String) = getRimeConfigInt(peer, key)
+    private inline fun <T> withHandle(default: T, block: (Long) -> T): T {
+        val handle = peer.get()
+        return if (handle == 0L) default else block(handle)
+    }
 
-    fun getString(key: String) = getRimeConfigString(peer, key)
+    fun getInt(key: String) = withHandle(null) { getRimeConfigInt(it, key) }
 
-    fun getBool(key: String): Boolean? = getRimeConfigBool(peer, key)
+    fun getString(key: String) = withHandle(null) { getRimeConfigString(it, key) }
+
+    fun getBool(key: String): Boolean? = withHandle(null) { getRimeConfigBool(it, key) }
 
     /** Values of the members of the map at [key], for the ones non-null. */
-    fun <V : Any> getMap(key: String, getMember: RimeConfig.(String) -> V?): Map<String, V> {
-        val paths = getRimeConfigMapItemPath(peer, key)
+    fun <V : Any> getMap(key: String, getMember: RimeConfig.(String) -> V?): Map<String, V> = withHandle(emptyMap()) { handle ->
+        val paths = getRimeConfigMapItemPath(handle, key)
         val values = LinkedHashMap<String, V>(paths.size)
         for (path in paths) {
             val value = getMember(this, path) ?: continue
             values[path.substringAfterLast('/')] = value
         }
-        return values
+        values
     }
 
-    fun <E : Any> getList(key: String, getAction: RimeConfig.(String) -> E?): List<E> {
-        val paths = getRimeConfigListItemPath(peer, key)
+    fun <E : Any> getList(key: String, getAction: RimeConfig.(String) -> E?): List<E> = withHandle(emptyList()) { handle ->
+        val paths = getRimeConfigListItemPath(handle, key)
         val values = ArrayList<E>(paths.size)
         for (path in paths) {
             val value = getAction(this, path)
@@ -39,15 +46,14 @@ class RimeConfig private constructor(
             }
             values.add(value)
         }
-        return values
+        values
     }
 
-    fun setBool(key: String, value: Boolean) = setRimeConfigBool(peer, key, value)
+    fun setBool(key: String, value: Boolean) = withHandle(Unit) { setRimeConfigBool(it, key, value) }
 
     override fun close() {
-        val handle = peer
+        val handle = peer.getAndSet(0L)
         if (handle != 0L) {
-            peer = 0L
             closeRimeConfig(handle)
         }
     }

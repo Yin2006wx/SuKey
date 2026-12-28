@@ -48,7 +48,7 @@ class UserDictListUi(
     val fab =
         view(::FloatingActionButton) {
             imageDrawable =
-                drawable(R.drawable.ic_baseline_add_24)!!.apply {
+                drawable(R.drawable.ic_baseline_add_24)!!.mutate().apply {
                     setTint(resolveThemeColor(com.google.android.material.R.attr.colorOnPrimaryContainer))
                 }
         }

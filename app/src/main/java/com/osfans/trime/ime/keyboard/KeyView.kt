@@ -123,7 +123,7 @@ class KeyView(
         isRepeatable = key.click?.isRepeatable ?: false
         isSlideCursor = key.click?.isSlideCursor ?: false
         isSlideDelete = key.click?.isSlideDelete ?: false
-        hasLongPress = key.hasAction(KeyBehavior.LONG_CLICK)
+        hasLongPress = key.hasAction(KeyBehavior.LONG_CLICK) || (key.click?.isModifierKey == true)
         hasDouble = key.hasAction(KeyBehavior.DOUBLE_CLICK)
         hasLazyDouble = key.hasAction(KeyBehavior.LAZY_DOUBLE_CLICK)
         hasPopup = key.popup.isNotEmpty()
@@ -141,12 +141,17 @@ class KeyView(
                     val triggerAction = PopupAction.TriggerAction(keyIndex)
                     popup.listener.onPopupAction(triggerAction)
                     triggerAction.outAction?.let { action ->
-                        keyboardActionListener.onAction(theme.resolveAction(action), keyboard)
-                        dismissPopupPreview()
+                        processKeyAction(theme.resolveAction(action), KeyBehavior.LONG_CLICK)
                     }
+                    dismissPopupPreview()
                     setPressedState(false)
                 } else if (isRepeatable) {
-                    key.getAction(KeyBehavior.CLICK)?.let { processKeyAction(it, KeyBehavior.CLICK) }
+                    if (behavior == KeyBehavior.CLICK) {
+                        key.getAction(KeyBehavior.CLICK)?.let { processKeyAction(it, KeyBehavior.CLICK) }
+                    } else {
+                        setPressedState(false)
+                        dismissPopupPreview()
+                    }
                 }
             } else {
                 when (behavior) {
@@ -167,7 +172,9 @@ class KeyView(
                 setPressedState(false)
                 dismissPopupPreview()
             }
-            if (keyboard.firstPressedKeyIndex == keyIndex) keyboard.firstPressedKeyIndex = -1
+            if (!isFromLongPress || behavior != KeyBehavior.CLICK) {
+                if (keyboard.firstPressedKeyIndex == keyIndex) keyboard.firstPressedKeyIndex = -1
+            }
         }
 
         onSwipe = { direction ->
@@ -178,23 +185,39 @@ class KeyView(
         onSlide = { delta, _, _ ->
             if (isSlideCursor) {
                 when {
-                    delta > 0 -> keyboardActionListener.onAction(theme.resolveAction("Right"), keyboard)
-                    delta < 0 -> keyboardActionListener.onAction(theme.resolveAction("Left"), keyboard)
+                    delta > 0 -> repeat(delta) { keyboardActionListener.onAction(theme.resolveAction("Right"), keyboard) }
+                    delta < 0 -> repeat(-delta) { keyboardActionListener.onAction(theme.resolveAction("Left"), keyboard) }
                 }
             } else if (isSlideDelete) {
                 val ic = service.currentInputConnection
-                when {
-                    delta < 0 -> {
-                        val beforeText = ic.getTextBeforeCursor(1, 0) ?: ""
-                        if (beforeText.isNotEmpty()) {
-                            deletedTextBuffer.addFirst(beforeText.toString())
-                            ic.deleteSurroundingText(1, 0)
+                if (ic != null) {
+                    when {
+                        delta < 0 -> {
+                            repeat(-delta) {
+                                val before = ic.getTextBeforeCursor(2, 0) ?: ""
+                                if (before.isNotEmpty()) {
+                                    val deleteLen =
+                                        if (before.length >= 2 &&
+                                            Character.isLowSurrogate(before[before.length - 1]) &&
+                                            Character.isHighSurrogate(before[before.length - 2])
+                                        ) {
+                                            2
+                                        } else {
+                                            1
+                                        }
+                                    val removed = before.substring(before.length - deleteLen)
+                                    deletedTextBuffer.addFirst(removed)
+                                    ic.deleteSurroundingText(deleteLen, 0)
+                                }
+                            }
                         }
-                    }
 
-                    delta > 0 -> {
-                        if (deletedTextBuffer.isNotEmpty()) {
-                            ic.commitText(deletedTextBuffer.removeFirst(), 1)
+                        delta > 0 -> {
+                            repeat(delta) {
+                                if (deletedTextBuffer.isNotEmpty()) {
+                                    ic.commitText(deletedTextBuffer.removeFirst(), 1)
+                                }
+                            }
                         }
                     }
                 }
@@ -205,23 +228,28 @@ class KeyView(
             if (key.popup.isNotEmpty()) {
                 dismissPopupPreview()
                 showPopupKeyboard()
-            } else if (hasLongPress) {
+            } else if (key.hasAction(KeyBehavior.LONG_CLICK)) {
                 key.getAction(KeyBehavior.LONG_CLICK)?.let {
                     processKeyAction(it, KeyBehavior.LONG_CLICK)
                     setPressedState(false)
                     dismissPopupPreview()
                 }
+            } else if (key.click?.isModifierKey == true) {
+                processKeyAction(key.click!!, KeyBehavior.LONG_CLICK)
+                setPressedState(false)
+                dismissPopupPreview()
             }
         }
 
         onMove = { x, y, isLongPress ->
             if (isLongPress && hasPopup) {
-                popup.listener.onPopupAction(PopupAction.ChangeFocusAction(keyIndex, x, y))
+                popup.listener.onPopupAction(PopupAction.ChangeFocusAction(keyIndex, x - key.extraWidthLeft, y))
             }
         }
 
         onCancel = {
             deletedTextBuffer.clear()
+            if (keyboard.firstPressedKeyIndex == keyIndex) keyboard.firstPressedKeyIndex = -1
             setPressedState(false)
             dismissPopupPreview()
         }
@@ -619,7 +647,8 @@ class KeyView(
         bg.draw(canvas)
 
         if (keyPressed && bg is GradientDrawable) {
-            pressOverlayPaint.color = PRESS_OVERLAY_COLOR
+            val isLightKey = androidx.core.graphics.ColorUtils.calculateLuminance(k.getTextColor()) < 0.5
+            pressOverlayPaint.color = if (isLightKey) PRESS_OVERLAY_LIGHT_KEY else PRESS_OVERLAY_DARK_KEY
             backgroundRect.set(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat())
             canvas.drawRoundRect(backgroundRect, lastRoundCornerPx, lastRoundCornerPx, pressOverlayPaint)
         }
@@ -774,6 +803,7 @@ class KeyView(
 
     companion object {
         private const val SHADOW_LIP_COLOR = 0x22000000
-        private const val PRESS_OVERLAY_COLOR = 0x14000000
+        private const val PRESS_OVERLAY_LIGHT_KEY = 0x10000000
+        private const val PRESS_OVERLAY_DARK_KEY = 0x14FFFFFF
     }
 }

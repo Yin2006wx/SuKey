@@ -4,7 +4,7 @@
 
 config_version: "3.0"
 name: "現代簡約"
-author: "Trime Optimization"
+author: "SuKey"
 description: "iOS & Gboard inspired modern light/dark theme with Ziranma Shuangpin layout"
 
 style:
@@ -27,10 +27,10 @@ style:
   enter_labels:
     go: 前往
     done: 完成
-    next: 下个
-    pre: 上个
-    search: 搜索
-    send: 发送
+    next: 下個
+    pre: 上個
+    search: 搜尋
+    send: 發送
     default: Enter
   hanb_font: hanb.ttf
   horizontal_gap: 5
@@ -99,7 +99,7 @@ fallback_colors:
 preset_color_schemes:
   default:
     name: "現代淺色／Modern Light"
-    author: "Trime Optimization"
+    author: "SuKey"
     dark_scheme: modern_dark
     back_color: 0xFFE4E8EE
     border_color: 0xFFD0D7E2
@@ -162,7 +162,7 @@ preset_color_schemes:
 
   modern_dark:
     name: "現代深色／Modern Dark"
-    author: "Trime Optimization"
+    author: "SuKey"
     light_scheme: default
     back_color: 0xFF1A1D22
     border_color: 0xFF2D323B
@@ -225,7 +225,7 @@ preset_color_schemes:
 
 tool_bar:
   button_spacing: 6
-  back_style: "ic@arrow-left"
+  back_style: "res@ic_baseline_arrow_back_24"
   primary_button:
     size: [36, 36]
     background:
@@ -334,7 +334,7 @@ preset_keys:
   Shift_L: {label: "⇧", send: Shift_L, shift_lock: ascii_long, functional: true}
   Return: {label: enter_labels, send: Return}
   Return1: {label: Enter, send: Return}
-  Return2: {label: 回车, send: Return}
+  Return2: {label: 回車, send: Return, functional: true}
   Hide: {label: 隱藏, send: BACK, functional: true}
   BackSpace: {label: "⌫", repeatable: true, functional: true, send: BackSpace}
   space: {repeatable: false, functional: false, slide_cursor: true, send: space}
@@ -367,11 +367,11 @@ preset_keys:
   Keyboard_letter: {label: "ABC", functional: true, send: Eisu_toggle, select: qwerty}
   Keyboard_default: {label: "ABC", functional: true, send: Eisu_toggle, select: .default}
   OfflineVoice: {label: 語音, functional: true, send: FUNCTION, command: offline_voice}
-  menu_keyboard: {label: 選單, send: FUNCTION, command: menu_keyboard}
-  clipboard_window: {label: 剪貼, send: FUNCTION, command: clipboard_window, option: "0"}
-  liquid_keyboard_emoji: {label: "🙂", send: FUNCTION, command: liquid_keyboard, option: emoji}
-  liquid_keyboard_switch: {label: 更多, send: FUNCTION, command: liquid_keyboard, option: 更多}
-  liquid_keyboard_exit: {label: 返回, send: FUNCTION, command: liquid_keyboard, option: "-1"}
+  menu_keyboard: {label: 選單, functional: true, send: FUNCTION, command: menu_keyboard}
+  clipboard_window: {label: 剪貼, functional: true, send: FUNCTION, command: clipboard_window, option: "0"}
+  liquid_keyboard_emoji: {label: "🙂", functional: true, send: FUNCTION, command: liquid_keyboard, option: emoji}
+  liquid_keyboard_switch: {label: 更多, functional: true, send: FUNCTION, command: liquid_keyboard, option: 更多}
+  liquid_keyboard_exit: {label: 返回, functional: true, send: FUNCTION, command: liquid_keyboard, option: "-1"}
   Color_switch: {label: 配色, send: PROG_RED}
   Theme_settings: {label: 主題, send: SETTINGS, option: theme}
   Settings: {label: 設定, send: SETTINGS}
@@ -383,8 +383,9 @@ preset_keys:
 preset_keyboards:
   default:
     name: 現代26鍵
-    author: "Trime Optimization"
+    author: "SuKey"
     ascii_mode: 0
+    ascii_keyboard: qwerty
     columns: 10
     width: 10
     height: 45
@@ -422,15 +423,15 @@ preset_keyboards:
       - {click: BackSpace, swipe_left: Escape, width: 15}
       - {click: Keyboard_symbols, long_click: Keyboard_number, width: 15}
       - {click: Mode_switch, long_click: Menu, width: 10}
-      - {click: ",", label: "，", ascii: ",", long_click: "<", width: 10}
+      - {click: ",", label: "，", ascii: ",", paging: Page_Up, long_click: "<", width: 10}
       - {click: space, width: 30}
-      - {click: ".", label: "。", ascii: ".", long_click: ">", width: 10}
+      - {click: ".", label: "。", ascii: ".", paging: Page_Down, long_click: ">", width: 10}
       - {click: OfflineVoice, width: 10}
       - {click: Return, composing: Return1, long_click: CommitComment, width: 15, key_back_color: benter, key_text_color: tenter, key_symbol_color: tenter, key_border_color: benter, hilited_key_back_color: hbenter, hilited_key_text_color: htenter, hilited_key_symbol_color: htenter, hilited_key_border_color: hbenter}
 
   double_pinyin:
     name: 自然碼雙拼
-    author: "Trime Optimization"
+    author: "SuKey"
     ascii_mode: 0
     ascii_keyboard: qwerty
     columns: 10
@@ -478,12 +479,11 @@ preset_keyboards:
 
   qwerty:
     name: 現代英文26鍵
-    author: "Trime Optimization"
+    author: "SuKey"
     ascii_mode: 1
     columns: 10
     width: 10
     height: 45
-    lock: true
     keys:
       - {click: q, long_click: "1", swipe_up: "1"}
       - {click: w, long_click: "2", swipe_up: "2"}
@@ -525,9 +525,9 @@ preset_keyboards:
 
   number:
     name: 現代數字
-    author: "Trime Optimization"
+    author: "SuKey"
     ascii_mode: 1
-    width: 25
+    width: 15
     height: 45
     keys:
       - {click: "+"}
@@ -553,8 +553,8 @@ preset_keyboards:
 
   symbols:
     name: 現代符號
-    author: "Trime Optimization"
-    ascii_mode: 1
+    author: "SuKey"
+    ascii_mode: 0
     columns: 10
     width: 10
     height: 37
@@ -607,12 +607,8 @@ preset_keyboards:
       - {click: Return, width: 15, key_back_color: benter, key_text_color: tenter, key_symbol_color: tenter, key_border_color: benter, hilited_key_back_color: hbenter, hilited_key_text_color: htenter, hilited_key_symbol_color: htenter, hilited_key_border_color: hbenter}
 
 liquid_keyboard:
-  row: 5
-  row_land: 4
   key_height: 38
-  key_height_land: 35
-  single_width: 56
-  vertical_gap: 6
+  single_width: 50
   margin_x: 6
   fixed_key_bar:
     position: bottom
@@ -623,7 +619,7 @@ liquid_keyboard:
       - Return2
       - clipboard_window
       - liquid_keyboard_switch
-  keyboards: [emoji, math, ascii, cn, symbol, history, tabs]
+  keyboards: [emoji, emoji_full, math, ascii, cn, symbol, history, tabs]
   tabs:
     name: 更多
     type: TABS
@@ -633,7 +629,11 @@ liquid_keyboard:
   emoji:
     name: 表情
     type: SINGLE
-    keys: "🙂😂🤣😆🙃😅🥺😎👀🙈🙉🙊😄🤐🤔❤💔🌹👌👍🙏👏💪🎉🔥✨"
+    keys: "🙂😂🤣😆🙃😅🥺😎👀🙈🙉🙊😄🤐🤔❤💔🌹👌👍🙏👏💪🎉🔥✨😀😁😊🥰😍🤩😘😋😜🤪🤗🤭🤫😏😒🙄😬😌😴😷🤒🥳🤓😢😭😱😤😡😠👎✌🤞🤝💋🍀🌸☕🍵🍺🍻🎂💤💯💥💫"
+  emoji_full:
+    name: 全表情
+    type: SINGLE
+    keys: "😀😃😄😁😆😅🤣😂🙂🙃🫠😉😊😇🥰😍🤩😘😗☺😚😙🥲😋😛😜🤪😝🤑🤗🤭🫢🫣🤫🤔🫡🤐🤨😐😑😶🫥😏😒🙄😬🤥😌😔😪🤤😴😷🤒🤕🤢🤮🤧🥵🥶🥴😵🤯🤠🥳🥸😎🤓🧐😕🫤😟🙁☹😮😯😲😳🥺🥹😦😧😨😰😥😢😭😱😖😣😞😓😩😫🥱😤😡😠🤬😈👿💀☠💩🤡👹👺👻👽👾🤖😺😸😹😻😼😽🙀😿😾🙈🙉🙊💌💘💝💖💗💓💞💕💟❣💔❤🧡💛💚💙💜🤎🖤🤍💋💯💢💥💫💦💨🕳💬🗨🗯💭💤👋🤚🖐✋🖖🫱🫲🫳🫴👌🤌🤏✌🤞🫰🤟🤘🤙👈👉👆🖕👇☝🫵👍👎✊👊🤛🤜👏🙌🫶👐🤲🤝🙏✍💅🤳💪🦾🦿🦵🦶👂🦻👃🧠🫀🫁🦷🦴👀👁👅👄🫦🐶🐱🐭🐹🐰🦊🐻🐼🐨🐯🦁🐮🐷🐸🐵🐔🐧🐦🐤🦆🦅🦉🦇🐺🐗🐴🦄🐝🐛🦋🐌🐞🐜🦟🐢🐍🦎🦖🦕🐙🦑🦐🦀🐡🐠🐟🐬🐳🐋🦈🐊🐅🐆🦓🦍🦧🐘🦛🦏🐪🐫🦒🦘🐃🐂🐄🐎🐖🐏🐑🐐🦌🐕🐩🦮🐈🐓🦃🦚🦜🦢🦩🕊🐇🦝🦨🦡🦦🦥🐁🐀🐿🦔🐾🐉🐲🌵🎄🌲🌳🌴🌱🌿☘🍀🎍🎋🍃🍂🍁🍄🐚🌾💐🌷🌹🥀🌺🌸🌼🌻🌞🌝🌛🌜🌚🌕🌖🌗🌘🌑🌒🌓🌔🌙🌎🌍🌏🪐⭐🌟✨⚡☄🔥🌪🌈☀🌤⛅🌥☁🌦🌧⛈🌩🌨❄☃⛄🌬💧☔☂🌊🌫🍏🍎🍐🍊🍋🍌🍉🍇🍓🫐🍈🍒🍑🥭🍍🥥🥝🍅🍆🥑🥦🥬🥒🌶🫑🌽🥕🫒🧄🧅🥔🍠🥐🥯🍞🥖🥨🧀🥚🍳🧈🥞🧇🥓🥩🍗🍖🌭🍔🍟🍕🫓🥪🥙🧆🌮🌯🥗🥘🫕🥫🍝🍜🍲🍛🍣🍱🥟🦪🍤🍙🍚🍘🍥🥠🥮🍢🍡🍧🍨🍦🥧🧁🍰🎂🍮🍭🍬🍫🍿🍩🍪🌰🥜🍯🥛🍼🫖☕🍵🧃🥤🧋🍶🍺🍻🥂🍷🥃🍸🍹🧉🍾🧊🥄🍴🍽🥣🥡🥢🧂⚽🏀🏈⚾🥎🎾🏐🏉🥏🎱🪀🏓🏸🏒🏑🥍🏏🪃🥅⛳🪁🏹🎣🤿🥊🥋🎽🛹🛼🛷⛸🥌🎿⛷🏂🪂🏋🤼🤸⛹🤺🤾🏌🏇🧘🏄🏊🤽🚣🧗🚵🚴🏆🥇🥈🥉🏅🎖🏵🎗🎫🎟🎪🤹🎭🩰🎨🎬🎤🎧🎼🎹🥁🪘🎷🎺🪗🎸🪕🎻🎲♟🎯🎳🎮🎰🧩🚗🚕🚙🚌🚎🏎🚓🚑🚒🚐🛻🚚🚛🚜🦯🦽🦼🛴🚲🛵🏍🛺🚨🚔🚍🚘🚖🚡🚠🚟🚃🚋🚞🚝🚄🚅🚈🚂🚆🚇🚊🚉✈🛫🛬🛩💺🛰🚀🛸🚁🛶⛵🚤🛥🛳⛴🚢⚓🪝⛽🚧🚦🚥🚏🗺🗿🗽🗼🏰🏯🏟🎡🎢🎠⛲⛱🏖🏝🏜🌋⛰🏔🗻🏕⛺🏠🏡🏘🏚🏗🏭🏢🏬🏣🏤🏥🏦🏨🏪🏫🏩💒🏛⛪🕌🕍🛕🕋⛩🛤🛣🗾🎑🏞🌅🌄🌠🎇🎆🌇🌆🏙🌃🌌🌉🌁⌚📱📲💻⌨🖥🖨🖱🖲🕹🗜💽💾💿📀📼📷📸📹🎥📽🎞📞☎📟📠📺📻🎙🎚🎛🧭⏱⏲⏰🕰⌛⏳📡🔋🔌💡🔦🕯🪔🧯🛢💸💵💴💶💷🪙💰💳💎⚖🪜🧰🪛🔧🔨⚒🛠⛏🪚🔩⚙🪤🧱⛓🧲🔫💣🧨🪓🔪🗡⚔🛡🚬⚰🪦⚱🏺🔮📿🧿💈⚗🔭🔬🩹🩺💊💉🩸🧬🦠🧫🧪🌡🧹🧺🧻🚽🚰🚿🛁🛀🧼🪥🪒🧽🪣🧴🛎🔑🗝🚪🪑🛋🛏🛌🧸🪆🖼🪞🛍🛒🎁🎈🎏🎀🪄🪅🎊🎉🎎🏮🎐🧧✉📩📨📧📥📤📦🏷🪧📪📫📬📭📮📯📜📃📄📑🧾📊📈📉🗒🗓📆📅🗑📇🗃🗳🗄📋📁📂🗂🗞📰📓📔📒📕📗📘📙📚📖🔖🧷🔗📎🖇📐📏🧮📌📍✂🖊🖋✒🖌🖍📝✏🔍🔎🔏🔐🔒🔓✅❌⚠❓❗"
   math:
     name: 數學
     type: SINGLE
@@ -645,7 +645,7 @@ liquid_keyboard:
   cn:
     name: 中文
     type: SINGLE
-    keys: "，。？！：；、“”‘’……—（）【】《》「」『』～"
+    keys: ["，", "。", "？", "！", "：", "；", "、", "“", "”", "‘", "’", "……", "——", "（", "）", "【", "】", "《", "》", "「", "」", "『", "』", "～"]
   symbol:
     name: 特殊
     type: SINGLE

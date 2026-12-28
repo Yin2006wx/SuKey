@@ -45,6 +45,7 @@ import com.osfans.trime.ime.page.InputRoute
 import com.osfans.trime.ime.page.TrimeInputPageFactory
 import com.osfans.trime.ime.popup.PopupDelegate
 import com.osfans.trime.ime.symbol.LiquidPage
+import com.osfans.trime.ime.voice.VoicePermissionActivity
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.kodein.di.DI
@@ -442,26 +443,28 @@ class InputView(
         broadcaster.onStartInput(info)
         if (!restarting) {
             navigator.resetTo(InputRoute.Keyboard)
+        } else if (service.isPasswordInput && navigator.currentRoute is InputRoute.Voice) {
+            navigator.resetTo(InputRoute.Keyboard)
         }
         // A manual landscape dock only lasts while the card is visible.
         floatingKeyboard.onInputViewShown()
     }
 
     /**
-     * The system back key collapses the expanded candidates or stops offline voice
-     * input instead of hiding the whole input method. Other pages keep the old behaviour.
+     * The system back key returns from active sub-panels (expanded candidates,
+     * voice, emoji/symbols, clipboard, quick settings) back to the previous page
+     * before letting the system hide the input method.
      */
     fun handleBackPressed(): Boolean = when (navigator.currentRoute) {
-        is InputRoute.Candidates,
-        is InputRoute.Voice,
-        -> navigator.back()
-
-        else -> false
+        is InputRoute.Keyboard -> false
+        else -> navigator.back()
     }
 
     /** Forgets a manual landscape dock and immediately stops active voice capture once hidden. */
     fun onInputViewHidden() {
-        if (navigator.currentRoute is InputRoute.Voice) {
+        popup.dismissAll()
+        preedit.dismissTouchWindow()
+        if (navigator.currentRoute is InputRoute.Voice && !VoicePermissionActivity.isRequestInProgress) {
             navigator.resetTo(InputRoute.Keyboard)
         }
         floatingKeyboard.onInputViewHidden()
@@ -482,7 +485,7 @@ class InputView(
             is RimeMessage.OptionMessage -> {
                 broadcaster.onRimeOptionUpdated(it.data)
 
-                if (it.data.option == "_liquid_keyboard") {
+                if (it.data.option == "_liquid_keyboard" && it.data.value) {
                     ContextCompat.getMainExecutor(service).execute {
                         navigator.open(InputRoute.Liquid)
                         liquidPage.setDataByIndex(0)
@@ -501,6 +504,10 @@ class InputView(
 
             is RimeMessage.BulkCandidatesMessage -> {
                 broadcaster.onCandidateListUpdate(it.data)
+            }
+
+            is RimeMessage.StatusMessage -> {
+                broadcaster.onInputStatusUpdate(it.data)
             }
 
             else -> {}
@@ -526,6 +533,7 @@ class InputView(
         inputBar.onDetachedFromWindow()
         navigator.disposeAll()
         popup.dismissAll()
+        preedit.dismissTouchWindow()
         popup.root.removeAllViews()
         broadcaster.clear()
         // A drag or resize may be interrupted by the window going away; the

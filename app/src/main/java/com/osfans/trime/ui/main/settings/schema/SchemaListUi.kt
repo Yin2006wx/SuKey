@@ -6,7 +6,6 @@
 package com.osfans.trime.ui.main.settings.schema
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.content.Context
 import android.view.View
 import android.view.ViewGroup
@@ -18,6 +17,7 @@ import androidx.core.view.doOnAttach
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import com.google.android.material.behavior.HideBottomViewOnScrollBehavior
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
@@ -52,7 +52,7 @@ class SchemaListUi(
     private val fab =
         view(::FloatingActionButton) {
             imageDrawable =
-                drawable(R.drawable.ic_baseline_add_24)!!.apply {
+                drawable(R.drawable.ic_baseline_add_24)!!.mutate().apply {
                     setTint(resolveThemeColor(com.google.android.material.R.attr.colorOnPrimaryContainer))
                 }
         }
@@ -94,8 +94,7 @@ class SchemaListUi(
             fab.setOnClickListener {
                 val items = source.map { it.name }.toTypedArray()
                 val checked = BooleanArray(items.size) { false }
-                AlertDialog
-                    .Builder(ctx)
+                MaterialAlertDialogBuilder(ctx)
                     .setTitle(R.string.enable_schemata)
                     .setMultiChoiceItems(items, checked) { _, which, isChecked ->
                         checked[which] = isChecked

@@ -58,12 +58,7 @@ sealed interface VoiceInputState {
 }
 
 val VoiceInputState.fullText: String
-    get() = buildString {
-        append(committedText)
-        if (partialText.isNotEmpty()) {
-            append(partialText)
-        }
-    }
+    get() = VoiceInputController.appendSegment(committedText, partialText)
 
 /**
  * Coordinates offline voice model loading, audio streaming, recognition state, and text commit.
@@ -103,6 +98,17 @@ class VoiceInputController(
             is VoiceInputState.Listening,
             is VoiceInputState.LoadingModel,
             -> stopListening()
+
+            else -> startListening()
+        }
+    }
+
+    fun toggleListeningAsync() {
+        val current = synchronized(stateLock) { _state.value }
+        when (current) {
+            is VoiceInputState.Listening,
+            is VoiceInputState.LoadingModel,
+            -> stopListeningAsync()
 
             else -> startListening()
         }
@@ -227,13 +233,13 @@ class VoiceInputController(
                             if (src is ObservableAudioSource) {
                                 src.setCallbacks(
                                     onCompleted = {
-                                        scope.launch {
+                                        scope.launch(ioDispatcher) {
                                             finishSession(commitIfRequested = autoCommitOnStop, expectedSessionId = sessionId)
                                         }
                                     },
                                     onError = { err ->
                                         Timber.e(err, "Audio source failed")
-                                        scope.launch {
+                                        scope.launch(ioDispatcher) {
                                             handleAudioFailure(err, expectedSessionId = sessionId)
                                         }
                                     },
@@ -369,6 +375,39 @@ class VoiceInputController(
         }
         jobToCancel?.cancel()
         finishSession(commitIfRequested = autoCommitOnStop)
+    }
+
+    fun stopListeningAsync() {
+        val jobToCancel: Job?
+        synchronized(stateLock) {
+            jobToCancel = startJob
+            startJob = null
+        }
+        jobToCancel?.cancel()
+        scope.launch(ioDispatcher) {
+            finishSession(commitIfRequested = autoCommitOnStop)
+        }
+    }
+
+    fun commitTranscriptAsync(onCommitted: (String) -> Unit = {}) {
+        scope.launch(ioDispatcher) {
+            val committed = commitTranscript()
+            withContext(Dispatchers.Main) {
+                onCommitted(committed)
+            }
+        }
+    }
+
+    fun clearTranscriptAsync() {
+        scope.launch(ioDispatcher) {
+            clearTranscript()
+        }
+    }
+
+    fun releaseAsync() {
+        scope.launch(ioDispatcher) {
+            release()
+        }
     }
 
     fun commitTranscript(): String {

@@ -35,7 +35,7 @@ class UserDictionaryFragment : Fragment() {
     private val ui: UserDictListUi by lazy {
         UserDictListUi(
             requireContext(),
-            UserDictManager.getUserDictList(),
+            emptyArray(),
         ) { dictName ->
             setOnClickListener {
                 val popup = PopupMenu(requireContext(), this)
@@ -58,7 +58,7 @@ class UserDictionaryFragment : Fragment() {
                 menu.item(R.string.import_) {
                     beingImported = dictName
                     lifecycleScope.launch {
-                        val picked = storageAccess.pickFile(mimeTypes = arrayOf("text/palin"))
+                        val picked = storageAccess.pickFile(mimeTypes = arrayOf("text/plain"))
                             ?: return@launch
                         importFromDoc(picked)
                     }
@@ -115,35 +115,57 @@ class UserDictionaryFragment : Fragment() {
         savedInstanceState: Bundle?,
     ): View = ui.root
 
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        refreshDictList()
+    }
+
+    private fun refreshDictList() {
+        lifecycleScope.launch {
+            val dicts = withContext(Dispatchers.IO) { UserDictManager.getUserDictList() }
+            if (isAdded) {
+                ui.adapter.submitList(dicts.toList())
+            }
+        }
+    }
+
     private fun importFromDoc(doc: StorageDocument, merge: Boolean = false) {
         val ctx = requireContext()
         lifecycleScope.launch {
             try {
                 if (merge) {
-                    val result = StorageAccess.readFile(doc.uri) { ins ->
-                        UserDictManager.restoreUserDict(ins, doc.name)
-                    }
-                    if (result.isSuccess) {
+                    val result =
+                        withContext(Dispatchers.IO) {
+                            StorageAccess.readFile(doc.uri) { ins ->
+                                UserDictManager.restoreUserDict(ins, doc.name)
+                            }
+                        }
+                    if (result.isSuccess && isAdded) {
                         ui.showSnackBar(ctx.getString(R.string.restored_from_x, doc.name))
-                        ui.adapter.submitList(UserDictManager.getUserDictList().toList())
+                        refreshDictList()
                     }
                 } else {
                     val dictName = beingImported ?: return@launch
                     beingImported = null
-                    val count = StorageAccess.readFile(doc.uri) { ins ->
-                        UserDictManager.importUserDict(ins, dictName, doc.name)
-                            .getOrThrow()
+                    val count =
+                        withContext(Dispatchers.IO) {
+                            StorageAccess.readFile(doc.uri) { ins ->
+                                UserDictManager.importUserDict(ins, dictName, doc.name)
+                                    .getOrThrow()
+                            }
+                        }
+                    if (isAdded) {
+                        ui.showSnackBar(
+                            ctx.resources.getQuantityString(
+                                R.plurals.import_n_entries,
+                                count,
+                                count,
+                            ),
+                        )
                     }
-                    ui.showSnackBar(
-                        ctx.resources.getQuantityString(
-                            R.plurals.import_n_entries,
-                            count,
-                            count,
-                        ),
-                    )
                 }
             } catch (e: Exception) {
-                ctx.importErrorDialog(e)
+                if (isAdded) ctx.importErrorDialog(e)
             }
         }
     }

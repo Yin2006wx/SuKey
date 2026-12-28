@@ -20,9 +20,11 @@ inline jobjectArray rimeSchemaListToJObjectArray(
     JNIEnv* env, const std::vector<SchemaItem>& list) {
   jobjectArray array = env->NewObjectArray(static_cast<int>(list.size()),
                                            GlobalRef->SchemaListItem, nullptr);
+  if (!array || env->ExceptionCheck()) return nullptr;
   int i = 0;
   for (const auto& item : list) {
     auto jItem = JRef(env, rimeSchemaListItemToJObject(env, item));
+    if (!*jItem || env->ExceptionCheck()) return nullptr;
     env->SetObjectArrayElement(array, i++, jItem);
   }
   return array;
@@ -45,9 +47,12 @@ inline jobjectArray stringVectorToJStringArray(
     JNIEnv* env, const std::vector<std::string>& strings) {
   jobjectArray array = env->NewObjectArray(static_cast<int>(strings.size()),
                                            GlobalRef->String, nullptr);
+  if (!array || env->ExceptionCheck()) return nullptr;
   int i = 0;
   for (const auto& s : strings) {
-    env->SetObjectArrayElement(array, i++, JString(env, s));
+    JString jStr(env, s);
+    if (!*jStr || env->ExceptionCheck()) return nullptr;
+    env->SetObjectArrayElement(array, i++, *jStr);
   }
   return array;
 }
@@ -107,9 +112,12 @@ inline jobject rimeCandidatesPagedToJObject(JNIEnv* env, const MenuProto& menu,
 }
 
 inline jobject rimeContextToJObject(JNIEnv* env, const ContextProto& context) {
+  JRef jComp(env, rimeCompositionToJObject(env, context.composition));
+  if (!*jComp || env->ExceptionCheck()) return nullptr;
+  JString jInput(env, context.input);
+  if (!*jInput || env->ExceptionCheck()) return nullptr;
   return env->NewObject(GlobalRef->ContextProto, GlobalRef->ContextProtoInit,
-                        rimeCompositionToJObject(env, context.composition),
-                        *JString(env, context.input), context.caretPos);
+                        *jComp, *jInput, context.caretPos);
 }
 
 inline jobject rimeStatusToJObject(JNIEnv* env, const StatusProto& status) {

@@ -76,18 +76,19 @@ constructor(
         logcatJob?.cancel()
         this.logcat?.shutdownLogFlow()
         this.logcat = logcat
-        logcat.initLogFlow()
+        // Subscribe BEFORE spawning logcat so initial buffered lines are not missed.
         logcatJob =
             logcat.logFlow
                 .onEach(::buildColoredString)
                 .launchIn(findViewTreeLifecycleOwner()!!.lifecycleScope)
+        logcat.initLogFlow()
     }
 
     private fun buildColoredString(str: String) {
         val color =
             ContextCompat.getColor(
                 context,
-                when (str.codePointAt(19).toChar()) {
+                when (str.getOrNull(19)) {
                     'V' -> R.color.grey_700
                     'D' -> R.color.grey_700
                     'I' -> R.color.blue_500
@@ -112,6 +113,8 @@ constructor(
     }
 
     fun scrollToBottom() {
-        recyclerView.scrollToPosition(logAdapter.itemCount - 1)
+        if (logAdapter.itemCount > 0) {
+            recyclerView.scrollToPosition(logAdapter.itemCount - 1)
+        }
     }
 }

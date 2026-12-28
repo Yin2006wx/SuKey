@@ -120,6 +120,7 @@ class ClipboardEntityUi(
     ) {
         textView.text = text
         pin.visibility = if (pinned) View.VISIBLE else View.GONE
+        textView.setPaddingDp(10, 8, if (pinned) 22 else 10, 8)
     }
 
     /** Restyles the row after a scheme switch. */

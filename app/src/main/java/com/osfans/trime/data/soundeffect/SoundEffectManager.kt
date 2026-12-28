@@ -35,12 +35,16 @@ object SoundEffectManager {
         ),
     )
 
-    private fun listSounds(): MutableList<SoundEffect> {
+    @Volatile
+    private var cachedEffects: List<SoundEffect>? = null
+
+    private fun listSounds(): List<SoundEffect> {
         val files = userDir.listFiles { f -> f.name.endsWith("sound.yaml") }
         return files
             ?.mapNotNull decode@{ f ->
                 val effect = try {
-                    val result = yaml.decodeFromString<SoundEffect>(f.bufferedReader().readText())
+                    val content = f.bufferedReader().use { it.readText() }
+                    val result = yaml.decodeFromString<SoundEffect>(content)
                     if (result.name.isEmpty()) {
                         result.copy(name = f.name.substringBefore("."))
                     } else {
@@ -51,12 +55,10 @@ object SoundEffectManager {
                     null
                 }
                 return@decode effect
-            }?.toMutableList() ?: mutableListOf()
+            } ?: emptyList()
     }
 
-    private fun getEffect(name: String) = userEffects.find { it.name == name }
-
-    private val userEffects: MutableList<SoundEffect> get() = listSounds()
+    private fun getEffect(name: String): SoundEffect? = (cachedEffects ?: listSounds().also { cachedEffects = it }).find { it.name == name }
 
     private var soundEffectPref by AppPrefs.defaultInstance().keyboard.customSoundEffect
 
@@ -72,6 +74,7 @@ object SoundEffectManager {
     }
 
     fun init() {
+        cachedEffects = listSounds()
         activeSoundEffect = getEffect(soundEffectPref) ?: return
     }
 
@@ -86,5 +89,5 @@ object SoundEffectManager {
             } ?: listOf()
         }
 
-    fun getAllSoundEffects(): List<SoundEffect> = userEffects
+    fun getAllSoundEffects(): List<SoundEffect> = listSounds().also { cachedEffects = it }
 }

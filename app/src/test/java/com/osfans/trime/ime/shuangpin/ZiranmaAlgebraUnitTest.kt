@@ -277,4 +277,47 @@ class ZiranmaAlgebraUnitTest :
             offlineVoicePreset!!.send shouldBe "FUNCTION"
             offlineVoicePreset.command shouldBe "offline_voice"
         }
+
+        test("modern.trime.yaml toolbar emoji action, number rows, and symbols ascii_mode are valid") {
+            val theme = ThemeTestSupport.decodeBuiltinTheme("modern.trime.yaml")
+
+            val emojiPreset = theme.presetKeys["liquid_keyboard_emoji"]
+            emojiPreset shouldNotBe null
+            val emojiIndex = theme.liquidKeyboard.findIndexByArg(emojiPreset!!.option)
+            (emojiIndex >= 0) shouldBe true
+            (theme.liquidKeyboard.getDataByIndex(emojiIndex).size >= 30) shouldBe true
+
+            val morePreset = theme.presetKeys["liquid_keyboard_switch"]
+            morePreset shouldNotBe null
+            (theme.liquidKeyboard.findIndexByArg(morePreset!!.option) >= 0) shouldBe true
+
+            val numberKb = theme.presetKeyboards.getValue("number")
+            numberKb.width shouldBe 15f
+            val rowChunks = numberKb.keys.chunked(5)
+            rowChunks.size shouldBe 4
+            for (row in rowChunks) {
+                val sum = row.sumOf { (if (it.width > 0f) it.width else numberKb.width).toDouble() }
+                (sum <= 100.1) shouldBe true
+            }
+
+            val symbolsKb = theme.presetKeyboards.getValue("symbols")
+            symbolsKb.asciiMode shouldBe 0
+
+            val qwertyKb = theme.presetKeyboards.getValue("qwerty")
+            qwertyKb.lock shouldBe false
+
+            val defaultKb = theme.presetKeyboards.getValue("default")
+            defaultKb.asciiKeyboard shouldBe "qwerty"
+
+            val cnIndex = theme.liquidKeyboard.findIndexByArg("cn")
+            (cnIndex >= 0) shouldBe true
+            val cnItems = theme.liquidKeyboard.getDataByIndex(cnIndex).map { it.text }
+            cnItems shouldContain "……"
+            cnItems shouldContain "——"
+
+            val emojiFullIndex = theme.liquidKeyboard.findIndexByArg("emoji_full")
+            (emojiFullIndex >= 0) shouldBe true
+            val emojiFullItems = theme.liquidKeyboard.getDataByIndex(emojiFullIndex).map { it.text }
+            emojiFullItems.size shouldBe emojiFullItems.toSet().size
+        }
     })

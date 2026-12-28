@@ -298,7 +298,7 @@ class Key(
             conn.runDirect {
                 val status = statusCached
                 asciiAction?.takeIf { status.isAsciiMode }
-                    ?: pagingAction?.takeIf { paging }
+                    ?: pagingAction?.takeIf { paging && status.isComposing }
                     ?: hasMenuAction?.takeIf { hasMenu }
                     ?: composingAction?.takeIf { status.isComposing }
             }
@@ -318,7 +318,7 @@ class Key(
 
     fun getLabel(): String {
         val action = keyAction ?: return ""
-        if (label.isNotEmpty() && action == click && !hasAsciiBehavior) {
+        if (label.isNotEmpty() && action == click) {
             val status = KeyboardRimeBridge.currentStatus()
             if (!status.isAsciiMode && !status.isAsciiPunct) return label
         }

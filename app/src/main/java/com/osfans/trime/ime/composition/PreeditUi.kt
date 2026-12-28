@@ -56,16 +56,23 @@ open class PreeditUi(
     private fun CompositionProto.toSpannedString() = buildSpannedString {
         if (!preedit.isNullOrEmpty()) {
             append(preedit)
-            setSpan(ForegroundColorSpan(highlightTextColor), selStart, selEnd, Spanned.SPAN_INCLUSIVE_EXCLUSIVE)
+            val start = selStart.coerceIn(0, length)
+            val end = selEnd.coerceIn(start, length)
+            if (start < end) {
+                setSpan(ForegroundColorSpan(highlightTextColor), start, end, Spanned.SPAN_INCLUSIVE_EXCLUSIVE)
+            }
         }
     }
+
+    private var lastComposition: CompositionProto? = null
 
     var visible = false
         private set
 
-    /** Re-applies the text color after a scheme switch. */
+    /** Re-applies the text color and highlight spans after a scheme switch. */
     fun refreshColors() {
         preedit.setTextColor(textColor)
+        lastComposition?.let { if (visible) update(it) }
     }
 
     private fun updateTextView(
@@ -77,9 +84,10 @@ open class PreeditUi(
     }
 
     fun update(composition: CompositionProto) {
+        lastComposition = composition
         val string = composition.toSpannedString()
-        val cursorPos = composition.cursorPos
-        val hasPreedit = composition.length > 0
+        val cursorPos = composition.cursorPos.coerceIn(0, string.length)
+        val hasPreedit = composition.length > 0 && string.isNotEmpty()
         visible = hasPreedit
         if (!visible) {
             updateTextView("", false)
@@ -90,7 +98,15 @@ open class PreeditUi(
                 string
             } else {
                 buildSpannedString {
-                    if (cursorPos > 0) append(string, 0, cursorPos)
+                    append(string, 0, cursorPos)
+                    val markerStart = length
+                    append('│')
+                    setSpan(
+                        ForegroundColorSpan(highlightTextColor),
+                        markerStart,
+                        length,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
                     append(string, cursorPos, string.length)
                 }
             }

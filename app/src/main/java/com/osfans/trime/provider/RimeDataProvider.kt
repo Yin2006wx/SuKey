@@ -10,6 +10,7 @@ import android.database.MatrixCursor
 import android.graphics.Point
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
 import android.provider.DocumentsProvider
@@ -99,15 +100,37 @@ class RimeDataProvider : DocumentsProvider() {
         }
     }
 
+    @Synchronized
     private fun ensureBaseDir(): Boolean {
         if (baseDir != null && docIdPrefix != null) return true
         // The external files dir may not be ready yet, for example early after reboot.
-        val base = context!!.getExternalFilesDir(null) ?: return false
+        val base = context?.getExternalFilesDir(null) ?: return false
         val parentPath = base.parent ?: return false
         baseDir = base
         docIdPrefix = "$parentPath${File.separator}"
         textFilePaths = Array(TEXT_FILES.size) { base.resolve(TEXT_FILES[it]).absolutePath }
         return true
+    }
+
+    private fun isRootDir(file: File): Boolean = ensureBaseDir() && file.canonicalFile == baseDir!!.canonicalFile
+
+    private fun isSameOrDescendant(ancestor: File, candidate: File): Boolean {
+        val a = ancestor.canonicalPath
+        val c = candidate.canonicalPath
+        return c == a || c.startsWith(a + File.separator)
+    }
+
+    private fun notifyChildrenChanged(parentDir: File?) {
+        val ctx = context ?: return
+        val dir = parentDir ?: return
+        if (!ensureBaseDir()) return
+        val authority = "${ctx.packageName}.provider"
+        runCatching {
+            ctx.contentResolver.notifyChange(
+                DocumentsContract.buildChildDocumentsUri(authority, dir.docId),
+                null,
+            )
+        }
     }
 
     override fun onCreate(): Boolean = true
@@ -187,22 +210,27 @@ class RimeDataProvider : DocumentsProvider() {
         } catch (e: IOException) {
             throw FileNotFoundException("createDocument id=${newFile.path} failed: ${e.message}")
         }
+        notifyChildrenChanged(newFile.parentFile)
         return newFile.docId
     }
 
     @Throws(FileNotFoundException::class)
     override fun deleteDocument(documentId: String) {
-        fileFromDocId(documentId).apply {
-            val ok =
-                if (isDirectory) {
-                    deleteRecursively()
-                } else {
-                    delete()
-                }
-            if (!ok) {
-                throw FileNotFoundException("deleteDocument id=$documentId failed")
-            }
+        val target = fileFromDocId(documentId)
+        if (isRootDir(target)) {
+            throw SecurityException("Cannot delete root directory")
         }
+        val parent = target.parentFile
+        val ok =
+            if (target.isDirectory) {
+                target.deleteRecursively()
+            } else {
+                target.delete()
+            }
+        if (!ok) {
+            throw FileNotFoundException("deleteDocument id=$documentId failed")
+        }
+        notifyChildrenChanged(parent)
     }
 
     override fun getDocumentType(documentId: String): String = fileFromDocId(documentId).mimeType
@@ -223,6 +251,9 @@ class RimeDataProvider : DocumentsProvider() {
     ): String {
         val oldFile = fileFromDocId(sourceDocumentId)
         val newFile = createAbstractFile(targetParentDocumentId, oldFile.name)
+        if (oldFile.isDirectory && isSameOrDescendant(oldFile, newFile)) {
+            throw IllegalArgumentException("Cannot copy directory into itself or a descendant")
+        }
         oldFile.apply {
             try {
                 val ok =
@@ -238,6 +269,7 @@ class RimeDataProvider : DocumentsProvider() {
                 throw FileNotFoundException("copyDocument id=$sourceDocumentId to ${newFile.docId} failed: ${e.message}")
             }
         }
+        notifyChildrenChanged(newFile.parentFile)
         return newFile.docId
     }
 
@@ -248,6 +280,9 @@ class RimeDataProvider : DocumentsProvider() {
     ): String {
         validateDisplayName(displayName)
         val oldFile = fileFromDocId(documentId)
+        if (isRootDir(oldFile)) {
+            throw SecurityException("Cannot rename root directory")
+        }
         val newFile = oldFile.resolveSibling(displayName).canonicalFile
         val rootCanonical = baseDir!!.canonicalFile
         if (newFile != rootCanonical && !newFile.path.startsWith(rootCanonical.path + File.separator)) {
@@ -256,7 +291,10 @@ class RimeDataProvider : DocumentsProvider() {
         if (newFile.exists()) {
             throw FileNotFoundException("renameDocument id=$documentId to $displayName failed: target exists")
         }
-        oldFile.renameTo(newFile)
+        if (!oldFile.renameTo(newFile)) {
+            throw FileNotFoundException("renameDocument id=$documentId to $displayName failed")
+        }
+        notifyChildrenChanged(oldFile.parentFile)
         return newFile.docId
     }
 
@@ -267,8 +305,19 @@ class RimeDataProvider : DocumentsProvider() {
         targetParentDocumentId: String,
     ): String {
         val oldFile = fileFromDocId(sourceDocumentId)
+        if (isRootDir(oldFile)) {
+            throw SecurityException("Cannot move root directory")
+        }
         val newFile = createAbstractFile(targetParentDocumentId, oldFile.name)
-        oldFile.renameTo(newFile)
+        if (oldFile.isDirectory && isSameOrDescendant(oldFile, newFile)) {
+            throw IllegalArgumentException("Cannot move directory into itself or a descendant")
+        }
+        val oldParent = oldFile.parentFile
+        if (!oldFile.renameTo(newFile)) {
+            throw FileNotFoundException("moveDocument id=$sourceDocumentId to ${newFile.docId} failed")
+        }
+        notifyChildrenChanged(oldParent)
+        notifyChildrenChanged(newFile.parentFile)
         return newFile.docId
     }
 
@@ -331,7 +380,7 @@ class RimeDataProvider : DocumentsProvider() {
                     Document.FLAG_SUPPORTS_WRITE
                 }
         }
-        if (file.parentFile?.canWrite() == true) {
+        if (!isRootDir(file) && file.parentFile?.canWrite() == true) {
             flags = flags or
                 Document.FLAG_SUPPORTS_DELETE or
                 Document.FLAG_SUPPORTS_RENAME

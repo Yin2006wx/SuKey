@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -21,11 +22,11 @@ import kotlinx.coroutines.launch
  */
 class Logcat(
     val pid: Int? = Process.myPid(),
-) : CoroutineScope by CoroutineScope(Dispatchers.IO) {
+) : CoroutineScope by CoroutineScope(SupervisorJob() + Dispatchers.IO) {
     private var process: java.lang.Process? = null
     private var emittingJob: Job? = null
 
-    private val flow: MutableSharedFlow<String> = MutableSharedFlow()
+    private val flow: MutableSharedFlow<String> = MutableSharedFlow(extraBufferCapacity = 256)
 
     /**
      * Subscribe to this flow to receive log in app
@@ -38,7 +39,12 @@ class Logcat(
      */
     fun getLogAsync(): Deferred<Result<List<String>>> = async {
         runCatching {
-            subprocess(*buildLogcatCommand(pid, "-d")).readLines()
+            val proc = subprocess(*buildLogcatCommand(pid, "-d"))
+            try {
+                proc.readLines()
+            } finally {
+                proc.destroy()
+            }
         }
     }
 
@@ -46,7 +52,14 @@ class Logcat(
      * Clear logcat
      */
     fun clearLog(): Job = launch {
-        runCatching { subprocess("logcat", "--clear") }.let { }
+        runCatching {
+            val proc = subprocess("logcat", "--clear")
+            try {
+                proc.waitFor()
+            } finally {
+                proc.destroy()
+            }
+        }.let { }
     }
 
     /**
@@ -56,12 +69,20 @@ class Logcat(
         errorState(R.string.exception_logcat_created)
     } else {
         launch {
+            var proc: java.lang.Process? = null
             runCatching {
-                subprocess(*buildLogcatCommand(pid, "-v", "time"))
-                    .also { process = it }
-                    .asFlow()
-                    .collect { flow.emit(it) }
-            }.let { }
+                proc = subprocess(*buildLogcatCommand(pid, "-v", "time"))
+                process = proc
+                proc!!.asFlow().collect { flow.emit(it) }
+            }
+            proc?.let {
+                runCatching { it.inputStream.close() }
+                runCatching { it.errorStream.close() }
+                it.destroy()
+            }
+            if (process === proc) {
+                process = null
+            }
         }.also { emittingJob = it }
     }
 
@@ -69,8 +90,15 @@ class Logcat(
      * Destroy the reading process
      */
     fun shutdownLogFlow() {
-        process?.destroy()
+        val proc = process
+        process = null
+        proc?.let {
+            runCatching { it.inputStream.close() }
+            runCatching { it.errorStream.close() }
+            it.destroy()
+        }
         emittingJob?.cancel()
+        emittingJob = null
     }
 
     companion object {

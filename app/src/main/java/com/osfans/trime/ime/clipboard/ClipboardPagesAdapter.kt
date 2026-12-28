@@ -52,6 +52,11 @@ abstract class ClipboardPagesAdapter : RecyclerView.Adapter<ClipboardPagesAdapte
         placePageInViewHolder(holder)
     }
 
+    override fun onViewRecycled(holder: ViewHolder) {
+        (holder.itemView as? FrameLayout)?.removeAllViews()
+        super.onViewRecycled(holder)
+    }
+
     private fun ensurePage(position: Int) {
         val itemId = getItemId(position)
         if (!pages.containsKey(itemId)) {
@@ -64,6 +69,8 @@ abstract class ClipboardPagesAdapter : RecyclerView.Adapter<ClipboardPagesAdapte
         val page = pages[holder.itemId]
             ?: throw IllegalStateException("No such page view")
         val container = holder.itemView as FrameLayout
+        if (page.root.parent === container) return
+        (page.root.parent as? ViewGroup)?.removeView(page.root)
         if (container.isNotEmpty()) {
             container.removeAllViews()
         }

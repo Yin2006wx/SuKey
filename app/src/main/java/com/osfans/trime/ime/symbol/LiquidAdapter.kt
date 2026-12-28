@@ -30,11 +30,13 @@ class LiquidAdapter(
         viewType: Int,
     ): ViewHolder {
         val ui = LiquidItemUi(context, scope)
+        val tileHeight = scope.theme.liquidKeyboard.keyHeight.takeIf { it > 0 } ?: 38
         ui.mainText.apply {
             scaleMode = AutoScaleTextView.Mode.Proportional
             gravity = gravityCenter
             updateLayoutParams {
                 width = context.dp(scope.theme.liquidKeyboard.singleWidth)
+                height = context.dp(tileHeight)
             }
         }
         return ViewHolder(ui)

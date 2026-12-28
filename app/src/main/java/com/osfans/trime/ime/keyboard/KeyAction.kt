@@ -14,6 +14,7 @@ import com.osfans.trime.data.theme.model.KeyActionToken
 import com.osfans.trime.data.theme.model.PresetKey
 import com.osfans.trime.util.virtualKeyCharacterMap
 import timber.log.Timber
+import java.util.concurrent.ConcurrentHashMap
 
 /** [按鍵][Key]的各種事件（單擊、長按、滑動等）  */
 class KeyAction(
@@ -153,8 +154,21 @@ class KeyAction(
                 null
             }
             if (cached == null && conn != null) {
-                // Warm the option cache off the UI thread so onDraw never blocks on JNI.
-                runCatching { conn.runIfReady { getRuntimeOption(toggle) } }
+                val ready = runCatching { conn.runDirect { isReady } }.getOrDefault(false)
+                if (ready && warmingOptions.add(toggle)) {
+                    // Warm the option cache off the UI thread so onDraw never blocks on JNI.
+                    runCatching {
+                        conn.runIfReady {
+                            try {
+                                getRuntimeOption(toggle)
+                            } finally {
+                                warmingOptions.remove(toggle)
+                            }
+                        }
+                    }.onFailure {
+                        warmingOptions.remove(toggle)
+                    }
+                }
             }
             val index = if (cached == true) 1 else 0
             return states.getOrElse(index) { states.first() }
@@ -266,6 +280,7 @@ class KeyAction(
 
     companion object {
         private val BRACED_PATTERN = Regex("""\{[^{}]+\}""")
+        private val warmingOptions = ConcurrentHashMap.newKeySet<String>()
 
         fun getModifierKeyOnMask(keycode: Int): Int = when (keycode) {
             KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> KeyEvent.META_SHIFT_ON

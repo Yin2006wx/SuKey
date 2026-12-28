@@ -357,18 +357,21 @@ class MainFragment : Fragment() {
         ): MaterialButton = MaterialButton(ctx).apply {
             text = ctx.getString(textRes)
             setIconResource(iconRes)
-            iconSize = ctx.dp(18)
-            iconPadding = ctx.dp(6)
+            iconSize = ctx.dp(16)
+            iconPadding = ctx.dp(4)
             iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
             iconTint = ColorStateList.valueOf(onSurface)
             setTextColor(onSurface)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             backgroundTintList = ColorStateList.valueOf(surfaceLowest)
             cornerRadius = ctx.dp(18)
             elevation = 0f
             stateListAnimator = null
             insetTop = 0
             insetBottom = 0
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(ctx.dp(8), 0, ctx.dp(8), 0)
             minHeight = ctx.dp(40)
             minimumHeight = ctx.dp(40)
             maxLines = 1
@@ -386,8 +389,8 @@ class MainFragment : Fragment() {
             },
         )
         actionsRow.addView(
-            createQuickButton(R.string.deploy, R.drawable.ic_baseline_sync_24, 8) {
-                Toast.makeText(ctx, R.string.deploy, Toast.LENGTH_SHORT).show()
+            createQuickButton(R.string.deploy, R.drawable.ic_baseline_refresh_reversed_24, 8) {
+                Toast.makeText(ctx, R.string.deploy_progress, Toast.LENGTH_SHORT).show()
                 viewModel.rime.launchOnReady { api ->
                     api.deploy()
                     lifecycleScope.launch {

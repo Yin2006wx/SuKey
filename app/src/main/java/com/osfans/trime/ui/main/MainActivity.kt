@@ -13,7 +13,6 @@ import android.view.ViewGroup
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.graphics.drawable.DrawerArrowDrawable
@@ -28,6 +27,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.fragment.NavHostFragment
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.hjq.permissions.XXPermissions
 import com.hjq.permissions.permission.PermissionLists
 import com.osfans.trime.BuildConfig
@@ -85,7 +85,9 @@ class MainActivity : AppCompatActivity() {
             binding.root.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 leftMargin = systemBars.left
                 rightMargin = systemBars.right
-                bottomMargin = maxOf(systemBars.bottom, ime.bottom)
+                // Fragments apply navigation-bar bottom padding themselves so content scrolls
+                // edge-to-edge; lift the root container only when the soft keyboard is visible.
+                bottomMargin = ime.bottom
             }
             binding.mainToolbar.root.topPadding = systemBars.top
             windowInsets
@@ -97,10 +99,9 @@ class MainActivity : AppCompatActivity() {
                     insets: WindowInsetsCompat,
                     runningAnimations: List<WindowInsetsAnimationCompat?>,
                 ): WindowInsetsCompat {
-                    val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
                     val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
                     binding.root.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                        bottomMargin = maxOf(systemBars.bottom, ime.bottom)
+                        bottomMargin = ime.bottom
                     }
                     return insets
                 }
@@ -264,9 +265,7 @@ class MainActivity : AppCompatActivity() {
         if (XXPermissions.isGrantedPermission(this, permission)) {
             return
         } else {
-            AlertDialog
-                .Builder(this)
-                .setIconAttribute(android.R.attr.alertDialogIcon)
+            MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.notification_permission_title)
                 .setMessage(R.string.notification_permission_message)
                 .setPositiveButton(R.string.grant_permission) { _, _ ->

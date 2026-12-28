@@ -21,6 +21,7 @@ import com.osfans.trime.databinding.ActivityLogBinding
 import com.osfans.trime.ui.main.log.LogView
 import com.osfans.trime.util.DeviceInfo
 import com.osfans.trime.util.Logcat
+import com.osfans.trime.util.isNightMode
 import com.osfans.trime.util.iso8601UTCDateTime
 import com.osfans.trime.util.toast
 import io.github.whiredplanck.storageaccess.StorageAccess
@@ -59,9 +60,11 @@ class LogActivity : AppCompatActivity() {
             }
             windowInsets
         }
-        WindowCompat
-            .getInsetsController(window, window.decorView)
-            .isAppearanceLightStatusBars = false
+        val isNightMode = resources.configuration.isNightMode()
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !isNightMode
+            isAppearanceLightNavigationBars = !isNightMode
+        }
 
         setContentView(binding.root)
         with(binding) {

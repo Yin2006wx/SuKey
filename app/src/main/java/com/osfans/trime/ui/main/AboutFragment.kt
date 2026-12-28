@@ -18,8 +18,18 @@ import com.osfans.trime.util.Const
 import com.osfans.trime.util.addCategory
 import com.osfans.trime.util.addPreference
 import com.osfans.trime.util.formatDateTime
+import com.osfans.trime.util.toast
 
 class AboutFragment : PaddingPreferenceFragment() {
+
+    @SuppressLint("UseKtx")
+    private fun openUrl(url: String) {
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }.onFailure {
+            requireContext().toast(it)
+        }
+    }
 
     @SuppressLint("UseKtx")
     override fun onCreatePreferences(
@@ -28,30 +38,15 @@ class AboutFragment : PaddingPreferenceFragment() {
     ) {
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext()).apply {
             addPreference(R.string.current_version, Const.VERSION_NAME) {
-                startActivity(
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        Uri.parse("${BuildConfig.BUILD_GIT_REPO}/commit/${BuildConfig.BUILD_COMMIT_HASH}"),
-                    ),
-                )
+                openUrl("${BuildConfig.BUILD_GIT_REPO}/commit/${BuildConfig.BUILD_COMMIT_HASH}")
             }
             addPreference(R.string.librime_version, BuildConfig.LIBRIME_VERSION) {
                 val hash = getCommitFromVersionName(BuildConfig.LIBRIME_VERSION)
-                startActivity(
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        Uri.parse("${Const.LIBRIME_URL}/commit/$hash"),
-                    ),
-                )
+                openUrl("${Const.LIBRIME_URL}/commit/$hash")
             }
             addPreference(R.string.opencc_version, BuildConfig.OPENCC_VERSION) {
                 val hash = getCommitFromVersionName(BuildConfig.OPENCC_VERSION)
-                startActivity(
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        Uri.parse("${Const.OPENCC_URL}/commit/$hash"),
-                    ),
-                )
+                openUrl("${Const.OPENCC_URL}/commit/$hash")
             }
             addPreference(
                 Preference(requireContext()).apply {
@@ -69,28 +64,13 @@ class AboutFragment : PaddingPreferenceFragment() {
             addCategory("") {
                 isIconSpaceReserved = false
                 addPreference(R.string.privacy_policy) {
-                    startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse(Const.PRIVACY_POLICY_URL),
-                        ),
-                    )
+                    openUrl(Const.PRIVACY_POLICY_URL)
                 }
                 addPreference(R.string.source_code, R.string.git_repo) {
-                    startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse(BuildConfig.BUILD_GIT_REPO),
-                        ),
-                    )
+                    openUrl(BuildConfig.BUILD_GIT_REPO)
                 }
                 addPreference(R.string.license, Const.LICENSE_SPDX_ID) {
-                    startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse(Const.LICENSE_URL),
-                        ),
-                    )
+                    openUrl(Const.LICENSE_URL)
                 }
                 addPreference(
                     R.string.open_source_licenses,
@@ -102,36 +82,16 @@ class AboutFragment : PaddingPreferenceFragment() {
             addCategory("") {
                 isIconSpaceReserved = false
                 addPreference(R.string.qq_group_1, Const.QQ_GROUP_1_NUM) {
-                    startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse(Const.QQ_GROUP_1_URL),
-                        ),
-                    )
+                    openUrl(Const.QQ_GROUP_1_URL)
                 }
                 addPreference(R.string.qq_group_2, Const.QQ_GROUP_2_NUM) {
-                    startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse(Const.QQ_GROUP_2_URL),
-                        ),
-                    )
+                    openUrl(Const.QQ_GROUP_2_URL)
                 }
                 addPreference(R.string.rime_qq_group, Const.RIME_QQ_GROUP_NUM) {
-                    startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse(Const.RIME_QQ_GROUP_URL),
-                        ),
-                    )
+                    openUrl(Const.RIME_QQ_GROUP_URL)
                 }
                 addPreference(R.string.telegram, Const.TELEGRAM_NAME) {
-                    startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse(Const.TELEGRAM_URL),
-                        ),
-                    )
+                    openUrl(Const.TELEGRAM_URL)
                 }
             }
         }

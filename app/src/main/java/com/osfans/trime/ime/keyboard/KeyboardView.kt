@@ -209,6 +209,7 @@ class KeyboardView(
     }
 
     fun onDetach() {
+        keyboard.firstPressedKeyIndex = -1
         popup.dismissAll()
     }
 

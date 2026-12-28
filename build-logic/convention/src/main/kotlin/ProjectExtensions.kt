@@ -68,6 +68,7 @@ val Project.buildGitRepo
         envOrProp("BUILD_GIT_REPO", "buildGitRepo") {
             runCmd("git remote get-url origin", "https://github.com/Yin2006wx/SuKey")
                 .replace("git@([^:]+):(.+)/(.+)\\.git".toRegex(), "https://$1/$2/$3")
+                .removeSuffix(".git")
         }
 
 val Project.buildVersionName

@@ -6,6 +6,7 @@
 package com.osfans.trime.ime.clipboard
 
 import android.os.Build
+import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.widget.PopupMenu
 import androidx.paging.PagingDataAdapter
@@ -21,7 +22,7 @@ import kotlin.math.min
 
 abstract class ClipboardAdapter(
     private val scope: ThemeScope,
-    private val maskSensitive: Boolean,
+    private val maskSensitive: () -> Boolean,
 ) : PagingDataAdapter<ClipboardItem, ClipboardAdapter.ViewHolder>(diffCallback) {
     companion object {
         private val diffCallback =
@@ -88,14 +89,15 @@ abstract class ClipboardAdapter(
         val item = getItem(position) ?: return
         with(holder.ui) {
             refreshColors()
-            setEntity(excerptText(item.text, item.mask && maskSensitive), item.pinned)
+            setEntity(excerptText(item.text, item.mask && maskSensitive()), item.pinned)
             root.setOnClickListener {
                 onPaste(item)
             }
             root.setOnLongClickListener {
-                val popup = PopupMenu(ctx, it)
+                val popupContext = ContextThemeWrapper(ctx, R.style.Theme_TrimeAppTheme)
+                val popup = PopupMenu(popupContext, it)
                 val menu = popup.menu
-                val iconTint = ctx.resolveThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant)
+                val iconTint = popupContext.resolveThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant)
                 if (!item.mask) {
                     menu.item(R.string.edit, R.drawable.ic_baseline_edit_24, iconTint) {
                         onEdit(item.id)

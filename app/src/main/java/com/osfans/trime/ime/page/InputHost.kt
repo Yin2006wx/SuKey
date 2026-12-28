@@ -150,6 +150,10 @@ class InputHost(override val di: DI) : DIAware {
         if (page === currentPage) return true
         val newView = viewFor(page) ?: return false
 
+        // Finish any in-flight fade/slide transition so an exiting retained view
+        // is detached from the overlay before being re-added to contentSlot.
+        TransitionManager.endTransitions(view)
+
         val oldPage = currentPage
         val oldView = currentView
 
@@ -170,6 +174,7 @@ class InputHost(override val di: DI) : DIAware {
             )
         }
 
+        (newView.parent as? ViewGroup)?.removeView(newView)
         contentSlot.add(
             newView,
             FrameLayout.LayoutParams(
@@ -223,6 +228,7 @@ class InputHost(override val di: DI) : DIAware {
 
     /** Releases the page and everything it holds. */
     fun dispose(page: InputPage) {
+        TransitionManager.endTransitions(view)
         if (page === currentPage) {
             // Disposing the page on screen skips the normal swap, so run the
             // hide hook here as well; pages cancel their work in it.

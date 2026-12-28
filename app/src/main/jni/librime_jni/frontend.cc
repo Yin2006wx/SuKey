@@ -53,17 +53,24 @@ jobject buildCompositionFromContext(JNIEnv* env, Context* ctx) {
   const size_t selStartByte = (std::min)(preedit.sel_start, len);
   const size_t selEndByte = (std::min)(preedit.sel_end, len);
 
-  const jint compLen = static_cast<jint>(safeUtf8Distance(t, len));
-  const jint cursorPos = static_cast<jint>(safeUtf8Distance(t, caret));
-  const jint selStart = static_cast<jint>(safeUtf8Distance(t, selStartByte));
-  const jint selEnd = static_cast<jint>(safeUtf8Distance(t, selEndByte));
-
-  FastJString jPreedit(env, preedit.text);
+  jint compLen = 0;
+  jint cursorPos = 0;
+  jint selStart = 0;
+  jint selEnd = 0;
+  JRef<jstring> jPreedit(
+      env, utf8ToJStringWithUtf16Offsets(env, t, len, caret, selStartByte,
+                                         selEndByte, compLen, cursorPos,
+                                         selStart, selEnd));
+  if (!*jPreedit || env->ExceptionCheck()) return nullptr;
   string commitPreview = ctx->GetCommitText();
   jstring jPreview = commitPreview.empty()
                          ? nullptr
                          : utf8ToJString(env, commitPreview.data(),
                                          commitPreview.size());
+  if (!commitPreview.empty() && (!jPreview || env->ExceptionCheck())) {
+    if (jPreview) env->DeleteLocalRef(jPreview);
+    return nullptr;
+  }
   jobject jComposition = env->NewObject(
       GlobalRef->CompositionProto, GlobalRef->CompositionProtoInit, compLen,
       cursorPos, selStart, selEnd, *jPreedit, jPreview);
@@ -95,7 +102,7 @@ jobject buildStatusFromSession(JNIEnv* env, Session* session) {
 
 jobject buildBulkCandidatesFromContext(JNIEnv* env, Context* ctx) {
   constexpr size_t kBulkLimit = 16;
-  if (!ctx || !ctx->HasMenu()) {
+  if (!ctx || !ctx->HasMenu() || ctx->get_option("_hide_candidate")) {
     return env->NewObject(GlobalRef->CandidatesBulk,
                           GlobalRef->CandidatesBulkInit, 0, 0,
                           GlobalRef->EmptyCandidateArray);
@@ -128,18 +135,18 @@ jobject buildBulkCandidatesFromContext(JNIEnv* env, Context* ctx) {
   JRef<jobjectArray> jList(
       env, env->NewObjectArray(static_cast<jsize>(validCount),
                                GlobalRef->CandidateProto, nullptr));
-  if (!*jList) {
-    return env->NewObject(GlobalRef->CandidatesBulk,
-                          GlobalRef->CandidatesBulkInit, 0, highlighted,
-                          GlobalRef->EmptyCandidateArray);
+  if (!*jList || env->ExceptionCheck()) {
+    return nullptr;
   }
   for (size_t i = 0; i < validCount; ++i) {
     const auto& cand = validCandidates[i];
     FastJString jText(env, cand->text());
     FastJString jComment(env, cand->comment());
+    if (env->ExceptionCheck()) return nullptr;
     JRef jCand(env, env->NewObject(GlobalRef->CandidateProto,
                                    GlobalRef->CandidateProtoInit, *jText,
                                    *jComment, GlobalRef->EmptyString));
+    if (!*jCand || env->ExceptionCheck()) return nullptr;
     env->SetObjectArrayElement(*jList, static_cast<jsize>(i), *jCand);
   }
   return env->NewObject(GlobalRef->CandidatesBulk,
@@ -196,10 +203,8 @@ jobject buildPagedCandidatesFromSession(JNIEnv* env, Session* session) {
   JRef<jobjectArray> jList(
       env, env->NewObjectArray(static_cast<jsize>(numCandidates),
                                GlobalRef->CandidateProto, nullptr));
-  if (!*jList) {
-    return env->NewObject(GlobalRef->CandidatesPaged,
-                          GlobalRef->CandidatesPagedInit, JNI_FALSE, JNI_FALSE,
-                          isHorizontal, 0, GlobalRef->EmptyCandidateArray);
+  if (!*jList || env->ExceptionCheck()) {
+    return nullptr;
   }
   char labelBuf[16];
   for (size_t i = 0; i < numCandidates; ++i) {
@@ -219,12 +224,21 @@ jobject buildPagedCandidatesFromSession(JNIEnv* env, Session* session) {
       labelRef = utf8ToJString(env, labelBuf, n > 0 ? static_cast<size_t>(n) : 0);
       ownsLabel = true;
     }
+    if (!labelRef || env->ExceptionCheck()) {
+      if (ownsLabel && labelRef) env->DeleteLocalRef(labelRef);
+      return nullptr;
+    }
     FastJString jText(env, cand->text());
     FastJString jComment(env, cand->comment());
+    if (env->ExceptionCheck()) {
+      if (ownsLabel) env->DeleteLocalRef(labelRef);
+      return nullptr;
+    }
     JRef jCand(env, env->NewObject(GlobalRef->CandidateProto,
                                    GlobalRef->CandidateProtoInit, *jText,
                                    *jComment, labelRef));
     if (ownsLabel) env->DeleteLocalRef(labelRef);
+    if (!*jCand || env->ExceptionCheck()) return nullptr;
     env->SetObjectArrayElement(*jList, static_cast<jsize>(i), *jCand);
   }
   return env->NewObject(
@@ -272,35 +286,55 @@ jobject rime_build_status(JNIEnv* env, RimeSessionId session_id) {
 
 jobjectArray rime_get_candidates(JNIEnv* env, RimeSessionId session_id,
                                  jint start_index, jint limit) {
+  constexpr size_t kMaxCandidateDepth = 1000;
   if (limit <= 0 || start_index < 0) {
+    return GlobalRef->EmptyCandidateArray;
+  }
+  const size_t start = static_cast<size_t>(start_index);
+  if (start >= kMaxCandidateDepth) {
     return GlobalRef->EmptyCandidateArray;
   }
   an<Session> session(Service::instance().GetSession(session_id));
   Context* ctx = session ? session->context() : nullptr;
-  if (!ctx || !ctx->HasMenu()) {
+  if (!ctx || !ctx->HasMenu() || ctx->get_option("_hide_candidate")) {
     return GlobalRef->EmptyCandidateArray;
   }
   Menu* menu = ctx->composition().back().menu.get();
   if (!menu) {
     return GlobalRef->EmptyCandidateArray;
   }
-  const size_t start = static_cast<size_t>(start_index);
-  const size_t maxCount = static_cast<size_t>(limit);
+  const size_t maxCount =
+      (std::min)(static_cast<size_t>(limit), kMaxCandidateDepth - start);
   const size_t prepared = menu->Prepare(start + maxCount);
   if (prepared <= start) {
     return GlobalRef->EmptyCandidateArray;
   }
   const size_t count = (std::min)(prepared - start, maxCount);
-  jobjectArray array = env->NewObjectArray(static_cast<jsize>(count),
-                                           GlobalRef->CandidateProto, nullptr);
+  std::vector<an<Candidate>> validCandidates;
+  validCandidates.reserve(count);
   for (size_t i = 0; i < count; ++i) {
     auto cand = menu->GetCandidateAt(start + i);
     if (!cand) break;
+    validCandidates.push_back(std::move(cand));
+  }
+  if (validCandidates.empty()) {
+    return GlobalRef->EmptyCandidateArray;
+  }
+  jobjectArray array =
+      env->NewObjectArray(static_cast<jsize>(validCandidates.size()),
+                          GlobalRef->CandidateProto, nullptr);
+  if (!array || env->ExceptionCheck()) {
+    return nullptr;
+  }
+  for (size_t i = 0; i < validCandidates.size(); ++i) {
+    const auto& cand = validCandidates[i];
     FastJString jText(env, cand->text());
     FastJString jComment(env, cand->comment());
+    if (env->ExceptionCheck()) return nullptr;
     JRef jCand(env, env->NewObject(GlobalRef->CandidateProto,
                                    GlobalRef->CandidateProtoInit, *jText,
                                    *jComment, GlobalRef->EmptyString));
+    if (!*jCand || env->ExceptionCheck()) return nullptr;
     env->SetObjectArrayElement(array, static_cast<jsize>(i), *jCand);
   }
   return array;
@@ -311,11 +345,15 @@ jobject rime_build_response(JNIEnv* env, RimeSessionId session_id,
   an<Session> session(Service::instance().GetSession(session_id));
   Context* ctx = session ? session->context() : nullptr;
   JRef jCommit(env, buildCommitFromSession(env, session.get()));
+  if (!*jCommit || env->ExceptionCheck()) return nullptr;
   JRef jComposition(env, buildCompositionFromContext(env, ctx));
+  if (!*jComposition || env->ExceptionCheck()) return nullptr;
   JRef jStatus(env, buildStatusFromSession(env, session.get()));
+  if (!*jStatus || env->ExceptionCheck()) return nullptr;
   JRef jCandidates(
       env, paging_mode ? buildPagedCandidatesFromSession(env, session.get())
                        : buildBulkCandidatesFromContext(env, ctx));
+  if (!*jCandidates || env->ExceptionCheck()) return nullptr;
   return env->NewObject(GlobalRef->RimeResponse, GlobalRef->RimeResponseInit,
                         *jCommit, *jComposition, *jCandidates, *jStatus);
 }

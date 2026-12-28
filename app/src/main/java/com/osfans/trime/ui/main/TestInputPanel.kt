@@ -8,8 +8,11 @@ package com.osfans.trime.ui.main
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.text.InputType
 import android.util.AttributeSet
@@ -80,30 +83,51 @@ constructor(
             get() = inputTypeOptions[index]
 
         override val root = textView {
-            background = StateListDrawable().apply {
-                addState(
-                    intArrayOf(android.R.attr.state_selected),
-                    GradientDrawable().apply {
-                        setColor(resolveThemeColor(com.google.android.material.R.attr.colorSecondaryContainer))
-                        cornerRadius = dp(12f)
-                    },
+            val selectedBg =
+                GradientDrawable().apply {
+                    setColor(resolveThemeColor(com.google.android.material.R.attr.colorSecondaryContainer))
+                    cornerRadius = dp(12f)
+                }
+            val unselectedBg =
+                GradientDrawable().apply {
+                    setStroke(dp(1), resolveThemeColor(com.google.android.material.R.attr.colorOutlineVariant))
+                    cornerRadius = dp(12f)
+                }
+            val stateBg =
+                StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_selected), selectedBg)
+                    addState(intArrayOf(), unselectedBg)
+                }
+            val rippleMask =
+                GradientDrawable().apply {
+                    setColor(Color.WHITE)
+                    cornerRadius = dp(12f)
+                }
+            val rippleColor =
+                ColorStateList.valueOf(
+                    androidx.core.graphics.ColorUtils.setAlphaComponent(
+                        resolveThemeColor(com.google.android.material.R.attr.colorOnSecondaryContainer),
+                        32,
+                    ),
                 )
-                addState(
-                    intArrayOf(),
-                    GradientDrawable().apply {
-                        setStroke(dp(1), resolveThemeColor(com.google.android.material.R.attr.colorOutlineVariant))
-                        cornerRadius = dp(12f)
-                    },
-                )
-            }
+            background = RippleDrawable(rippleColor, stateBg, rippleMask)
+            setTextColor(
+                ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
+                    intArrayOf(
+                        resolveThemeColor(com.google.android.material.R.attr.colorOnSecondaryContainer),
+                        resolveThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant),
+                    ),
+                ),
+            )
             compoundDrawablePadding = dp(6)
             gravity = gravityCenter
             isClickable = true
             isFocusable = true
             textSize = 13f
-            setPaddingDp(8, 4, 8, 4)
+            setPaddingDp(8, 6, 8, 6)
             setText(option.label)
-            val imageDrawable = ctx.drawable(option.icon)!!.apply {
+            val imageDrawable = ctx.drawable(option.icon)!!.mutate().apply {
                 setTintList(textColors)
             }
             setCompoundDrawablesRelativeWithIntrinsicBounds(imageDrawable, null, null, null)
@@ -151,7 +175,7 @@ constructor(
     private val header = horizontalLayout {
         add(
             imageView {
-                imageDrawable = drawable(R.drawable.ic_input_box)!!.apply {
+                imageDrawable = drawable(R.drawable.ic_input_box)!!.mutate().apply {
                     setTint(resolveThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
                 }
             },
@@ -175,7 +199,7 @@ constructor(
         add(
             imageButton {
                 background = styledDrawable(android.R.attr.selectableItemBackgroundBorderless)
-                imageDrawable = drawable(R.drawable.ic_outline_cancel_24)!!.apply {
+                imageDrawable = drawable(R.drawable.ic_outline_cancel_24)!!.mutate().apply {
                     setTint(resolveThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
                 }
                 setPaddingDp(6)
@@ -210,7 +234,7 @@ constructor(
         inputType = InputType.TYPE_CLASS_TEXT
         minimumHeight = dp(48)
         textSize = 16f
-        setPadding(dp(14))
+        setPaddingRelative(dp(14), dp(14), dp(48), dp(14))
         importantForAutofill = IMPORTANT_FOR_AUTOFILL_NO
     }.apply {
         doAfterTextChanged {
@@ -220,7 +244,7 @@ constructor(
 
     private val clearButton: ImageButton = imageButton {
         background = styledDrawable(android.R.attr.selectableItemBackgroundBorderless)
-        imageDrawable = drawable(R.drawable.ic_outline_cancel_24)!!.apply {
+        imageDrawable = drawable(R.drawable.ic_outline_cancel_24)!!.mutate().apply {
             setTint(resolveThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
         }
         setPadding(dp(8))
@@ -335,7 +359,7 @@ constructor(
     private fun updateFieldIcon(
         @DrawableRes iconRes: Int,
     ) {
-        val icon = drawable(iconRes)!!.apply {
+        val icon = drawable(iconRes)!!.mutate().apply {
             setTint(resolveThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
         }
         input.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
